@@ -137,7 +137,7 @@
       </table>
     </div>
     <div class="random-card">
-      <img id="random-img" src="/cats/random" alt="A random cat meme">
+      <div id="random-slot"></div>
       <div class="row">
         <a id="random-link" href="#"></a>
         <button class="primary" id="random-btn">Another cat</button>
@@ -178,6 +178,9 @@ const outputImg = Object.assign(new Image(), { alt: "The cat returned by the req
 const viewerImg = new Image();
 document.getElementById("output-img-slot").append(outputImg);
 document.getElementById("viewer-slot").append(viewerImg);
+// The random cat is filled in by one /api/cats/random call (showRandom), not a second /cats/random request.
+const randomImg = Object.assign(new Image(), { alt: "A random cat meme" });
+document.getElementById("random-slot").append(randomImg);
 
 // ---- Code examples. "fetch" is the default and the only one runnable in the browser.
 const examples = {
@@ -322,7 +325,7 @@ runBtn.onclick = async () => {
 // ---- Random cat card
 async function showRandom() {
   const cat = await (await fetch("/api/cats/random")).json();
-  document.getElementById("random-img").src = cat.url;
+  randomImg.src = cat.url;
   const link = document.getElementById("random-link");
   link.href = cat.url;
   link.textContent = `/cats/${cat.id}`;
@@ -335,13 +338,15 @@ showRandom();
 const grid = document.getElementById("grid");
 const status = document.getElementById("status");
 const viewer = document.getElementById("viewer");
+// 100 is the API maximum: fewer requests while scrolling.
+const PAGE_SIZE = 100;
 let page = 0, total = Infinity, loading = false;
 
 async function loadMore() {
-  if (loading || page * 48 >= total) return;
+  if (loading || page * PAGE_SIZE >= total) return;
   loading = true;
   try {
-    const data = await (await fetch(`/api/cats?page=${page + 1}&limit=48`)).json();
+    const data = await (await fetch(`/api/cats?page=${page + 1}&limit=${PAGE_SIZE}`)).json();
     page++;
     total = data.total;
     document.getElementById("total").textContent = data.total.toLocaleString();
@@ -361,7 +366,7 @@ async function loadMore() {
       };
       grid.append(b);
     }
-    status.textContent = page * 48 >= total ? `That's all ${total.toLocaleString()} cats.` : "";
+    status.textContent = page * PAGE_SIZE >= total ? `That's all ${total.toLocaleString()} cats.` : "";
   } catch {
     status.textContent = "Couldn't load cats. Scroll to retry.";
   } finally {

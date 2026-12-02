@@ -48,6 +48,7 @@ The website has more examples in Python, Node.js, Go and Rust.
 - The API can be used from any website (CORS is open).
 - A cat meme's ID and image never change, so it's safe to save links to them.
 - `random` gives a different cat on every request.
+- Loading lots of images? Use the `url` field from the JSON. It points straight at the image CDN, which is faster and has no request limits. `/cats/{id}` and `/cats/random` are shortcuts that redirect there.
 
 ## Add your own cat memes
 
