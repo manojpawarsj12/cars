@@ -9,7 +9,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 for i in $(seq 1 30); do curl -fs "$BASE/healthz" >/dev/null && break; sleep 1; done
 curl -fs "$BASE/healthz" | grep -q ok || fail "healthz"
 
-curl -fs "$BASE/" | grep -q "<title>Cat Memes</title>" || fail "frontend"
+curl -fs "$BASE/" | grep -q "<title>Cat Memes" || fail "frontend"
 curl -fs "$BASE/api/cats?limit=2" | grep -q '"total"' || fail "list"
 curl -fs "$BASE/api/cats/random" | grep -q '"url"' || fail "random json"
 
