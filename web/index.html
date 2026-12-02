@@ -51,8 +51,10 @@
     td:first-child { white-space: normal; }
   }
 
-  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: -1px; }
-  .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; padding: 6px 12px; font-size: 14px; }
+  /* One row of tabs that scrolls sideways on narrow screens instead of wrapping. */
+  .tabs { display: flex; gap: 4px; margin-bottom: -1px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex-shrink: 0; border-radius: 8px 8px 0 0; border-bottom: none; padding: 6px 12px; font-size: 14px; }
   .tabs button[aria-selected="true"] { background: var(--code-bg); color: var(--code-text); border-color: var(--code-bg); }
   .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 0 8px 8px 8px; }
   .codebox pre { margin: 0; padding: 4px 16px 16px; overflow-x: auto; overflow-wrap: normal; -webkit-overflow-scrolling: touch; }
