@@ -39,7 +39,9 @@ export default {
       const start = (page - 1) * limit;
       return json(
         { total: cats.length, page, limit, cats: cats.slice(start, start + limit).map(toJSON) },
-        "public, max-age=300",
+        // Pages only change when memes are added, so a cached copy is fine for an hour,
+        // and can be shown instantly for a week while a fresh one loads in the background.
+        "public, max-age=3600, stale-while-revalidate=604800",
       );
     }
     if (path === "/api/cats/random") return json(toJSON(randomCat()), "no-store");
@@ -48,7 +50,8 @@ export default {
     const api = path.match(/^\/api\/cats\/([^/]+)$/);
     if (api) {
       const c = catByID(api[1]);
-      return c ? json(toJSON(c), "public, max-age=86400") : notFound();
+      // A cat's ID and data never change.
+      return c ? json(toJSON(c), IMMUTABLE) : notFound();
     }
     // An image never changes, so its redirect to the CDN is cached forever.
     const img = path.match(/^\/cats\/([^/]+)$/);

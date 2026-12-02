@@ -1,0 +1,14 @@
+# Browser caching for the static files (Workers static assets read this file; it isn't served).
+# stale-while-revalidate: show the cached copy instantly, fetch a fresh one in the background.
+/
+  Cache-Control: public, max-age=300, stale-while-revalidate=604800
+/index.html
+  Cache-Control: public, max-age=300, stale-while-revalidate=604800
+/favicon.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/robots.txt
+  Cache-Control: public, max-age=86400
+/sitemap.xml
+  Cache-Control: public, max-age=86400

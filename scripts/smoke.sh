@@ -10,6 +10,7 @@ for i in $(seq 1 30); do curl -fs "$BASE/healthz" >/dev/null && break; sleep 1; 
 curl -fs "$BASE/healthz" | grep -q ok || fail "healthz"
 
 curl -fs "$BASE/" | grep -q "<title>Cat Memes" || fail "frontend"
+curl -fsI "$BASE/" | grep -qi '^cache-control: .*stale-while-revalidate' || fail "page cache-control (web/_headers)"
 curl -fs "$BASE/api/cats?limit=2" | grep -q '"total"' || fail "list"
 curl -fs "$BASE/api/cats/random" | grep -q '"url"' || fail "random json"
 

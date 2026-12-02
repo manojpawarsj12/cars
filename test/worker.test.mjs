@@ -30,6 +30,7 @@ test("image redirects permanently to the CDN", async () => {
   assert.equal(res.status, 301);
   assert.equal(res.headers.get("location"), `https://cdn.example/${cats[0].file}`);
   assert.match(res.headers.get("cache-control"), /immutable/);
+  assert.match((await get("/api/cats/1")).headers.get("cache-control"), /immutable/);
 });
 
 test("random endpoints are never cached", async () => {
