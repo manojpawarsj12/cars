@@ -1,6 +1,6 @@
 // Cat memes API as a Cloudflare Worker. Stateless: the image list is the
-// bundled cats.json, images live on the CDN at IMAGE_BASE_URL, and the page in
-// web/ is served by Workers static assets before this code runs.
+// bundled cats.json, images live on the CDN at IMAGE_BASE_URL, and the page (built
+// by Vite) is served by Workers static assets before this code runs.
 import cats from "../cats.json" with { type: "json" };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";

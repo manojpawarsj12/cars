@@ -74,14 +74,14 @@ After merging, from an up-to-date copy of `main` that also has the full image co
 
 ```sh
 npm run add               # numbers the new images, moves them into the collection, updates the list
-npm run deploy:images     # uploads the images
-npm run deploy            # publishes the updated API
 git commit -am "Add new cat memes" && git push
+npm run deploy:images     # uploads the images (stops if your collection doesn't match the committed list)
+npm run deploy            # publishes the updated API
 ```
 
 ## Running it yourself
 
-You need Node.js 22 or newer.
+You need Node.js 22.12 or newer.
 
 ```sh
 npm install

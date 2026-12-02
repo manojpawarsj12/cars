@@ -174,14 +174,18 @@ runBtn.onclick = async () => {
 
 // ---- Random cat card
 async function showRandom() {
-  const cat = await (await fetch("/api/cats/random")).json();
-  randomImg.src = cat.url;
   const link = document.getElementById("random-link");
-  link.href = cat.url;
-  link.textContent = `/cats/${cat.id}`;
+  try {
+    const cat = await (await fetch("/api/cats/random")).json();
+    randomImg.src = cat.url;
+    link.href = cat.url;
+    link.textContent = `/cats/${cat.id}`;
+  } catch {
+    link.removeAttribute("href");
+    link.textContent = "Couldn't load a cat. Try again.";
+  }
 }
 document.getElementById("random-btn").onclick = showRandom;
-// The card starts on /cats/random; fill in its link.
 showRandom();
 
 // ---- Grid with infinite scroll
@@ -220,7 +224,8 @@ async function loadMore() {
     }
     status.textContent = page * PAGE_SIZE >= total ? `That's all ${total.toLocaleString()} cats.` : "";
   } catch {
-    status.textContent = "Couldn't load cats. Scroll to retry.";
+    // Reload, not scroll: the scroll watcher only fires again once the grid moves.
+    status.textContent = "Couldn't load cats. Reload the page to try again.";
   } finally {
     loading = false;
   }
