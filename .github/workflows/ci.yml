@@ -1,0 +1,27 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race ./...
+
+      # Same smoke test against dev (go run) and prod (Docker image) for parity.
+      - name: E2E (dev)
+        run: |
+          CATS_DIR=testdata/cats PORT=8081 go run . &
+          sh scripts/smoke.sh http://localhost:8081
+      - name: E2E (prod image)
+        run: |
+          docker build --build-arg CATS_DIR=testdata/cats -t cats .
+          docker run -d -p 8082:8080 cats
+          sh scripts/smoke.sh http://localhost:8082
