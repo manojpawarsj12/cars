@@ -15,13 +15,18 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
-      # Same smoke test against dev (go run) and prod (Docker image) for parity.
+      # Same smoke test against dev (go run) and prod (Docker image), both
+      # using the real CDN, so the two setups can't drift apart.
       - name: E2E (dev)
         run: |
-          CATS_DIR=testdata/cats PORT=8081 go run . &
+          IMAGE_BASE_URL=https://catmemes-cdn.pages.dev PORT=8081 go run . &
           sh scripts/smoke.sh http://localhost:8081
       - name: E2E (prod image)
         run: |
-          docker build --build-arg CATS_DIR=testdata/cats -t cats .
+          docker build -t cats .
           docker run -d -p 8082:8080 cats
           sh scripts/smoke.sh http://localhost:8082
+      - name: E2E (images from disk)
+        run: |
+          IMAGE_BASE_URL= CATS_DIR=testdata/cats PORT=8083 go run . &
+          sh scripts/smoke.sh http://localhost:8083

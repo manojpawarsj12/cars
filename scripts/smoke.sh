@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # End-to-end check against a running server. CI runs it against both `go run`
 # (dev) and the Docker image (prod) so the two can't drift apart.
+# Works in both modes (images from disk, or redirects to the CDN).
 # Usage: scripts/smoke.sh http://localhost:8080
 set -eu
 BASE="${1:-http://localhost:8080}"
@@ -14,7 +15,8 @@ curl -fs "$BASE/" | grep -q "<title>Cat Memes</title>" || fail "frontend"
 curl -fs "$BASE/api/cats?limit=2" | grep -q '"total"' || fail "list"
 curl -fs "$BASE/api/cats/random" | grep -q '"url"' || fail "random json"
 
-headers=$(curl -fsI "$BASE/cats/1")
+# /cats/1 is either the image itself or a redirect to it on the CDN; -L follows it.
+headers=$(curl -fsIL "$BASE/cats/1")
 echo "$headers" | grep -qi '^content-type: image/' || fail "image content-type"
 echo "$headers" | grep -qi '^cache-control: .*immutable' || fail "image cache-control"
 

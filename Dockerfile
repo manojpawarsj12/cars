@@ -1,16 +1,14 @@
-# Images are baked into the container, so it needs no volume or storage service.
-# CI builds with --build-arg CATS_DIR=testdata/cats since the archive isn't in git.
+# Production image: images live on the CDN (IMAGE_BASE_URL), and the list of
+# them is built into the binary from cats.json, so no images are copied here.
 FROM golang:1.27 AS build
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod cats.json ./
 COPY *.go ./
 COPY web ./web
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /cats .
 
 FROM gcr.io/distroless/static-debian12:nonroot
-ARG CATS_DIR=archive/cats_from_memes
 COPY --from=build /cats /cats
-COPY ${CATS_DIR} /data/cats
-ENV CATS_DIR=/data/cats PORT=8080
+ENV PORT=8080 IMAGE_BASE_URL=https://catmemes-cdn.pages.dev
 EXPOSE 8080
 ENTRYPOINT ["/cats"]
