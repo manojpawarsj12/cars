@@ -1,0 +1,17 @@
+{
+  "name": "catmemes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "deploy:images": "wrangler pages deploy archive/cats_from_memes --project-name catmemes-cdn",
+    "test": "node --test",
+    "manifest": "node scripts/cats.mjs manifest",
+    "check": "node scripts/cats.mjs check",
+    "add": "node scripts/cats.mjs add"
+  },
+  "devDependencies": {
+    "wrangler": "4.170.0"
+  }
+}

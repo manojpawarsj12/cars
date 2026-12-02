@@ -35,3 +35,7 @@ go.work.sum
 archive/**
 # Cloudflare wrangler local state
 .wrangler/
+
+# Node / Wrangler
+node_modules/
+.dev.vars

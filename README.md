@@ -1,71 +1,94 @@
-# cats
+# Cat Memes API
 
-Cat memes as an API, plus a page to browse them. One Go binary, standard library only, no database.
+A free, open collection of cat memes. Browse them on the website, or use them in your own apps through a simple API. No sign-up or API key needed.
 
-## Run
+## Using the API
 
-```sh
-cp .env.example .env   # then edit; real environment variables override .env
-go run .               # http://localhost:8080
+Replace `https://your-host` with the address of the site.
+
+| Request | What you get |
+|---|---|
+| `GET /cats/random` | A random cat meme image |
+| `GET /cats/{id}` | A specific cat meme image, e.g. `/cats/42` |
+| `GET /api/cats/random` | A random cat meme as JSON |
+| `GET /api/cats/{id}` | A specific cat meme as JSON |
+| `GET /api/cats?page=1&limit=24` | A page of cat memes as JSON (`limit` up to 100) |
+
+Each cat meme in JSON looks like this:
+
+```json
+{ "id": 42, "type": "image/jpeg", "size": 22406, "url": "https://…/42.jpg" }
 ```
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `IMAGE_BASE_URL` | empty | CDN that hosts the images (e.g. `https://catmemes-cdn.pages.dev`). When set, the image list comes from the built-in `cats.json`, image URLs point at the CDN, and nothing is read from disk. |
-| `CATS_DIR` | `archive/cats_from_memes` | Image folder, used when `IMAGE_BASE_URL` is empty. |
-| `PORT` | `8080` | Port to listen on. |
-| `BASE_URL` | from the request | Public address used in JSON `url` fields when not using a CDN. |
+### Show an image directly
 
-### Updating the images
-
-Images are named `1.jpg`, `2.png`, … and the number is the cat's ID. After adding images:
-
-```sh
-go run . manifest                                                           # rebuild cats.json
-npx wrangler pages deploy archive/cats_from_memes --project-name catmemes-cdn  # upload to the CDN
-```
-
-Then commit `cats.json`. The `_headers` file in the image folder tells the CDN to cache images forever.
-
-## API
-
-| Request | Returns | Cache-Control |
-|---|---|---|
-| `GET /cats/random` | 302 redirect to a random image | `no-store` |
-| `GET /cats/{id}` | 301 redirect to the image on the CDN, or the image bytes when serving from disk | `public, max-age=31536000, immutable` |
-| `GET /api/cats/random` | `{id, type, size, url}` | `no-store` |
-| `GET /api/cats/{id}` | `{id, type, size, url}` | 1 day |
-| `GET /api/cats?page=1&limit=24` | `{total, page, limit, cats: [...]}` (limit ≤ 100) | 5 min |
-| `GET /healthz` | `ok` | `no-store` |
-
-To show an image directly, use it as an `<img>` source:
+Image links work anywhere an image does:
 
 ```html
-<img src="https://your-host/cats/random">
+<img src="https://your-host/cats/random" alt="A random cat meme">
 ```
+
+### Fetch from code
 
 ```js
-const cat = await (await fetch("https://your-host/api/cats/random")).json();
+const res = await fetch("https://your-host/api/cats/random");
+const cat = await res.json();
+console.log(cat.url);
 ```
-
-The home page has the same examples in curl, Python, Node.js, Go and Rust, and a Run button for the fetch one.
-
-IDs are numbered 1..N in file-name order, so they stay the same as long as the folder's contents don't change. Adding images in the middle of the order changes the IDs after them. Add new ones with higher numbers.
-
-## Deploy
 
 ```sh
-docker build -t cats .        # no images inside; they're served from IMAGE_BASE_URL
-docker run -p 8080:8080 cats
+curl https://your-host/api/cats/random
+curl -L -o cat.jpg https://your-host/cats/random
 ```
 
-On Render: create a Docker web service from this repo. `IMAGE_BASE_URL` is set in the Dockerfile and can be overridden in Render's environment settings.
+The website has more examples in Python, Node.js, Go and Rust.
 
-## Tests
+### Good to know
+
+- The API can be used from any website (CORS is open).
+- A cat meme's ID and image never change, so it's safe to save links to them.
+- `random` gives a different cat on every request.
+
+## Add your own cat memes
+
+New cat memes are added through pull requests.
+
+1. **Fork** this repository on GitHub.
+2. **Add your images** to the `submissions/` folder. You can do this on GitHub with **Add file → Upload files**; you don't need to clone anything.
+3. **Open a pull request** with a short description, such as where the memes came from.
+
+Your images must:
+
+- be cat memes
+- be `.jpg`, `.jpeg`, `.png`, `.gif` or `.webp`
+- be 5 MB or smaller each
+- be safe for work, with nothing hateful or offensive
+- be something you have the right to share
+
+Any file name is fine. Each meme gets a number when it's added. An automatic check runs on your pull request and lists any file that isn't a valid image or is too big. A maintainer then reviews the memes themselves and merges.
+
+### For maintainers: publishing merged memes
+
+After merging, from an up-to-date copy of `main` that also has the full image collection:
 
 ```sh
-go test ./...                              # unit tests on testdata/cats
-sh scripts/smoke.sh http://localhost:8080  # end-to-end tests against a running server
+npm run add               # numbers the new images, moves them into the collection, updates the list
+npm run deploy:images     # uploads the images
+npm run deploy            # publishes the updated API
+git commit -am "Add new cat memes" && git push
 ```
 
-CI runs the end-to-end tests against `go run` and the Docker image (both using the CDN), and against `go run` serving images from disk.
+## Running it yourself
+
+You need Node.js 22 or newer.
+
+```sh
+npm install
+cp .env.example .env      # adjust settings if needed
+npm run dev               # http://localhost:8787
+npm test
+```
+
+## License
+
+See [LICENSE](LICENSE).

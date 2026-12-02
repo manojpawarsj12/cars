@@ -1,10 +1,8 @@
 #!/usr/bin/env sh
-# End-to-end check against a running server. CI runs it against both `go run`
-# (dev) and the Docker image (prod) so the two can't drift apart.
-# Works in both modes (images from disk, or redirects to the CDN).
-# Usage: scripts/smoke.sh http://localhost:8080
+# End-to-end check against a running server (wrangler dev or the deployed Worker).
+# Usage: scripts/smoke.sh http://localhost:8787
 set -eu
-BASE="${1:-http://localhost:8080}"
+BASE="${1:-http://localhost:8787}"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 

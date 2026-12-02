@@ -9,24 +9,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-node@v4
         with:
-          go-version-file: go.mod
-      - run: go vet ./...
-      - run: go test -race ./...
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
 
-      # Same smoke test against dev (go run) and prod (Docker image), both
-      # using the real CDN, so the two setups can't drift apart.
-      - name: E2E (dev)
+      # Rejects submitted files that aren't real images or are too big.
+      - name: Check submitted memes
+        run: npm run check
+
+      # End-to-end test in the same runtime Cloudflare uses in production.
+      - name: E2E (wrangler dev)
         run: |
-          IMAGE_BASE_URL=https://catmemes-cdn.pages.dev PORT=8081 go run . &
-          sh scripts/smoke.sh http://localhost:8081
-      - name: E2E (prod image)
-        run: |
-          docker build -t cats .
-          docker run -d -p 8082:8080 cats
-          sh scripts/smoke.sh http://localhost:8082
-      - name: E2E (images from disk)
-        run: |
-          IMAGE_BASE_URL= CATS_DIR=testdata/cats PORT=8083 go run . &
-          sh scripts/smoke.sh http://localhost:8083
+          npx wrangler dev --port 8787 &
+          sh scripts/smoke.sh http://localhost:8787

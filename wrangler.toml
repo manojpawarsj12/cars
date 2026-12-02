@@ -1,0 +1,11 @@
+name = "catmemes"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# The page (web/index.html) is served as a static asset, free and uncounted.
+[assets]
+directory = "./web"
+
+[vars]
+# Where the images live. Override locally in .env.
+IMAGE_BASE_URL = "https://catmemes-cdn.pages.dev"
