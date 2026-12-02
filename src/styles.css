@@ -1,6 +1,7 @@
-/* Tailwind entry. Built into web/styles.css by `npm run build:css` (wrangler runs it on dev/deploy). */
+/* Tailwind entry, imported by src/main.js and compiled by Vite. */
 @import "tailwindcss" source(none);
-@source "../web/index.html";
+@source "../index.html";
+@source "./main.js";
 
 /* Site palette as Tailwind colours: bg-bg, bg-surface, text-ink, text-muted, border-line,
    bg-accent, text-on-accent, bg-code, text-code-ink. */

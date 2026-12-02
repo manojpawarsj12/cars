@@ -1,16 +1,9 @@
 name = "catmemes"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
-
-# The page is served as a static asset, free and uncounted. dist/ is built from web/ by `npm run build`.
-[assets]
-directory = "./dist"
+# The page (index.html, public/) is built by Vite and served as static assets, free and uncounted;
+# the Cloudflare Vite plugin wires that up. Build with `npm run build`, deploy with `npm run deploy`.
 
 [vars]
 # Where the images live. Override locally in .env.
 IMAGE_BASE_URL = "https://catmemes-cdn.pages.dev"
-
-# Build dist/ (fills in SITE_URL, compiles Tailwind) before every deploy, and on changes during `wrangler dev`.
-[build]
-command = "npm run build"
-watch_dir = ["src", "web"]

@@ -22,8 +22,9 @@ jobs:
       - name: Check submitted memes
         run: npm run check
 
-      # End-to-end test in the same runtime Cloudflare uses in production.
-      - name: E2E (wrangler dev)
+      # End-to-end test of the production build, in the same runtime Cloudflare uses.
+      - name: E2E (vite preview)
         run: |
-          npx wrangler dev --port 8787 &
-          sh scripts/smoke.sh http://localhost:8787
+          npm run build
+          npx vite preview --port 4173 &
+          sh scripts/smoke.sh http://localhost:4173

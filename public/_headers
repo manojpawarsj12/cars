@@ -12,5 +12,6 @@
   Cache-Control: public, max-age=86400
 /sitemap.xml
   Cache-Control: public, max-age=86400
-/styles.css
-  Cache-Control: public, max-age=300, stale-while-revalidate=604800
+# Vite puts a content hash in these file names, so a changed file gets a new name.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
