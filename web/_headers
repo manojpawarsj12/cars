@@ -12,3 +12,5 @@
   Cache-Control: public, max-age=86400
 /sitemap.xml
   Cache-Control: public, max-age=86400
+/styles.css
+  Cache-Control: public, max-age=300, stale-while-revalidate=604800

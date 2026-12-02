@@ -2,10 +2,15 @@ name = "catmemes"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
 
-# The page (web/index.html) is served as a static asset, free and uncounted.
+# The page is served as a static asset, free and uncounted. dist/ is built from web/ by `npm run build`.
 [assets]
-directory = "./web"
+directory = "./dist"
 
 [vars]
 # Where the images live. Override locally in .env.
 IMAGE_BASE_URL = "https://catmemes-cdn.pages.dev"
+
+# Build dist/ (fills in SITE_URL, compiles Tailwind) before every deploy, and on changes during `wrangler dev`.
+[build]
+command = "npm run build"
+watch_dir = ["src", "web"]

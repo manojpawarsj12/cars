@@ -1,0 +1,45 @@
+/* Tailwind entry. Built into web/styles.css by `npm run build:css` (wrangler runs it on dev/deploy). */
+@import "tailwindcss" source(none);
+@source "../web/index.html";
+
+/* Site palette as Tailwind colours: bg-bg, bg-surface, text-ink, text-muted, border-line,
+   bg-accent, text-on-accent, bg-code, text-code-ink. */
+@theme {
+  --color-bg: #faf7f2;
+  --color-surface: #fff;
+  --color-ink: #1d1b18;
+  --color-muted: #6b655c;
+  --color-line: #e6e0d6;
+  --color-accent: #d2601a;
+  --color-on-accent: #fff;
+  --color-code: #1f1d1a;
+  --color-code-ink: #f1ece4;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Dark mode swaps the palette, so no dark: classes are needed in the markup. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #151413;
+    --color-surface: #1e1d1b;
+    --color-ink: #eeeae4;
+    --color-muted: #a39d94;
+    --color-line: #33302c;
+    --color-accent: #f08a43;
+    --color-on-accent: #1a1008;
+    --color-code: #0e0d0c;
+    --color-code-ink: #eeeae4;
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { @apply bg-bg font-sans leading-normal text-ink; overflow-wrap: anywhere; }
+  a { text-decoration-line: underline; text-underline-offset: 2px; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  code, pre { @apply font-mono text-sm; }
+}
+
+/* highlight.js: keep the site's code-block background and padding instead of the theme's. */
+pre code.hljs { padding: 0; background: transparent; }

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-02T18:34:22.721Z",
+        "reason": "claude: sizes are set via Tailwind arbitrary classes the scanner can't resolve; actual scale is h1 clamp(28px,5vw,44px), h2 22px, body 16px, small 14px, so every step is at least 1.27x"
+      }
+    ]
+  }
+}

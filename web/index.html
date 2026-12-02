@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cat Memes API – free random cat meme images and JSON</title>
 <meta name="description" content="Over 2,000 free cat memes. Browse them, or get a random cat meme image or JSON from a simple API. No sign-up or API key needed.">
-<link rel="canonical" href="https://catmemes.manojpawarsj-mp11.workers.dev/">
+<link rel="canonical" href="%SITE_URL%/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Cat Memes API">
 <meta property="og:title" content="Cat Memes API – free random cat meme images and JSON">
 <meta property="og:description" content="Over 2,000 free cat memes. Browse them, or get a random cat meme from a simple API. No key needed.">
-<meta property="og:url" content="https://catmemes.manojpawarsj-mp11.workers.dev/">
+<meta property="og:url" content="%SITE_URL%/">
 <meta property="og:image" content="https://catmemes-cdn.pages.dev/222.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="854">
@@ -36,115 +36,28 @@
   "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "Cat Memes API",
-  "url": "https://catmemes.manojpawarsj-mp11.workers.dev/",
+  "url": "%SITE_URL%/",
   "description": "Over 2,000 free cat memes, browsable on the site and available through a free JSON and image API.",
   "inLanguage": "en",
   "sameAs": ["https://github.com/manojpawarsj12/cars"]
 }
 </script>
-<style>
-  :root {
-    --bg: #faf7f2; --surface: #fff; --text: #1d1b18; --muted: #6b655c;
-    --line: #e6e0d6; --accent: #d2601a; --accent-text: #fff; --code-bg: #1f1d1a; --code-text: #f1ece4;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151413; --surface: #1e1d1b; --text: #eeeae4; --muted: #a39d94;
-      --line: #33302c; --accent: #f08a43; --accent-text: #1a1008; --code-bg: #0e0d0c; --code-text: #eeeae4; }
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); overflow-wrap: anywhere;
-    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  img { max-width: 100%; }
-  /* 16px gutters on phones, growing on bigger screens; respects notches/rounded corners. */
-  main { max-width: 1280px; margin: 0 auto;
-    padding: clamp(20px, 4vw, 48px) max(clamp(16px, 4vw, 40px), env(safe-area-inset-right))
-             64px max(clamp(16px, 4vw, 40px), env(safe-area-inset-left)); }
-  h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.02em; }
-  h2 { font-size: 22px; margin: 48px 0 12px; }
-  p.lede { color: var(--muted); margin: 0 0 24px; max-width: 60ch; }
-  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
-    background: var(--surface); color: var(--text); padding: 8px 14px; }
-  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-  button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; }
-
-  .topbar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap;
-    margin-bottom: 24px; font-size: 14px; color: var(--muted); }
-  .gh { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--line);
-    border-radius: 999px; background: var(--surface); color: var(--text); text-decoration: none; font-weight: 600; }
-  .gh:hover { border-color: var(--accent); }
-  .gh svg { width: 18px; height: 18px; fill: currentColor; flex-shrink: 0; }
-  @media (pointer: coarse) { .gh { min-height: 44px; } }
-  .site-footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line);
-    color: var(--muted); font-size: 14px; text-align: center; }
-  .site-footer a { color: var(--text); }
-  .site-footer .gh { margin-top: 12px; }
-
-  .hero { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-  @media (min-width: 860px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  .random-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-  .random-card img { width: 100%; height: clamp(200px, 45vh, 440px); object-fit: contain; display: block; border-radius: 8px; background: var(--bg); }
-  .random-card .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
-  .random-card .row button { flex-shrink: 0; }
-  .random-card a { color: var(--muted); font-size: 14px; word-break: break-all; }
-
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
-  td:first-child { white-space: nowrap; }
-  td code { color: var(--accent); }
-  /* On phones each endpoint stacks above its description instead of overflowing. */
-  @media (max-width: 520px) {
-    tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
-    td { display: block; padding: 2px 0; border: none; }
-    td:first-child { white-space: normal; }
-  }
-
-  /* One row of tabs that scrolls sideways on narrow screens instead of wrapping. */
-  .tabs { display: flex; gap: 4px; margin-bottom: -1px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { flex-shrink: 0; border-radius: 8px 8px 0 0; border-bottom: none; padding: 6px 12px; font-size: 14px; }
-  .tabs button[aria-selected="true"] { background: var(--code-bg); color: var(--code-text); border-color: var(--code-bg); }
-  .codebox { background: var(--code-bg); color: var(--code-text); border-radius: 0 8px 8px 8px; }
-  .codebox pre { margin: 0; padding: 4px 16px 16px; overflow-x: auto; overflow-wrap: normal; -webkit-overflow-scrolling: touch; }
-  .codebox .actions { display: flex; justify-content: flex-end; gap: 6px; padding: 8px 8px 0; }
-  .codebox .actions button { font-size: 13px; padding: 4px 10px; background: #ffffff1a; color: var(--code-text); border-color: #ffffff2a; }
-  .output { margin-top: 12px; display: none; gap: 12px; grid-template-columns: 1fr; }
-  .output.show { display: grid; }
-  @media (min-width: 700px) { .output { grid-template-columns: minmax(0, 1fr) 220px; } }
-  .output pre { margin: 0; overflow-wrap: normal; min-width: 0; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
-  .output img { width: 100%; border-radius: 8px; display: block; }
-
-  /* At least 2 columns on the smallest phones, more as the screen grows. */
-  .grid { display: grid; gap: clamp(6px, 1.2vw, 12px); grid-template-columns: repeat(auto-fill, minmax(min(170px, calc(50% - 6px)), 1fr)); }
-  .grid button { padding: 0; border: none; background: var(--surface); aspect-ratio: 1; overflow: hidden; border-radius: 8px; }
-  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #sentinel { height: 1px; }
-  .status { color: var(--muted); text-align: center; padding: 16px; font-size: 14px; }
-
-  dialog { border: none; padding: 0; background: transparent; max-width: 95vw; max-height: 95vh; max-height: 95dvh; }
-  dialog::backdrop { background: #000c; }
-  dialog img { max-width: 95vw; max-height: 85vh; max-height: 85dvh; display: block; margin: 0 auto; border-radius: 8px; }
-  /* Comfortable tap targets on touch screens. */
-  @media (pointer: coarse) {
-    button { min-height: 44px; }
-    .tabs button { min-height: 40px; padding: 8px 14px; }
-    .codebox .actions button { min-height: 36px; padding: 6px 14px; }
-    .grid button { min-height: 0; }
-  }
-  dialog p { color: #eee; text-align: center; margin: 8px 0 0; font-size: 14px; }
-</style>
+<!-- Syntax highlighting theme for the code examples (highlight.js, pinned and integrity-checked). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/styles/github-dark.min.css" integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH" crossorigin="anonymous">
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<main>
-  <header class="topbar">
-    <a class="gh" href="https://github.com/manojpawarsj12/cars" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a>
+<!-- Gutters: 16px on phones growing to 40px, clear of notches and rounded screen corners. -->
+<main class="mx-auto max-w-7xl pt-[clamp(20px,4vw,48px)] pb-16 pl-[max(clamp(16px,4vw,40px),env(safe-area-inset-left))] pr-[max(clamp(16px,4vw,40px),env(safe-area-inset-right))]">
+  <header class="mb-6 flex flex-wrap items-center justify-end gap-3 text-sm">
+    <a class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 font-semibold text-ink no-underline hover:border-accent pointer-coarse:min-h-11" href="https://github.com/manojpawarsj12/cars" rel="noopener"><svg class="size-[18px] shrink-0 fill-current" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a>
   </header>
-  <section class="hero">
+  <section class="grid grid-cols-1 items-start gap-6 min-[860px]:grid-cols-2">
     <div>
-      <h1>Cat memes, as an API</h1>
-      <p class="lede"><span id="total">Lots of</span> cat memes. Browse them below, or pull them into your own code. Images can be used directly in an <code>&lt;img&gt;</code> tag. No key needed.</p>
-      <table>
+      <h1 class="mb-2 text-[clamp(28px,5vw,44px)] leading-[1.1] font-bold tracking-[-0.02em]">Cat memes, as an API</h1>
+      <p class="mb-6 max-w-[60ch] text-muted"><span id="total">Lots of</span> cat memes. Browse them below, or pull them into your own code. Images can be used directly in an <code>&lt;img&gt;</code> tag. No key needed.</p>
+      <!-- On phones each endpoint stacks above its description instead of overflowing. -->
+      <table class="w-full border-collapse text-sm [&_a]:text-accent [&_code]:text-accent [&_td]:border-t [&_td]:border-line [&_td]:px-1.5 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:whitespace-nowrap max-[520px]:[&_tr]:block max-[520px]:[&_tr]:border-t max-[520px]:[&_tr]:border-line max-[520px]:[&_tr]:py-2 max-[520px]:[&_td]:block max-[520px]:[&_td]:border-0 max-[520px]:[&_td]:px-0 max-[520px]:[&_td]:py-0.5 max-[520px]:[&_td:first-child]:whitespace-normal">
         <tr><td><code>GET /cats/random</code></td><td>A random image (redirects to <code>/cats/{id}</code>)</td></tr>
         <tr><td><code>GET /cats/{id}</code></td><td>The image itself, e.g. <a href="/cats/1">/cats/1</a></td></tr>
         <tr><td><code>GET /api/cats/random</code></td><td>A random cat as JSON</td></tr>
@@ -152,55 +65,61 @@
         <tr><td><code>GET /api/cats?page=1&amp;limit=24</code></td><td>A page of cats (limit up to 100)</td></tr>
       </table>
     </div>
-    <div class="random-card">
+    <div class="rounded-xl border border-line bg-surface p-3">
       <div id="random-slot"></div>
-      <div class="row">
-        <a id="random-link" href="#"></a>
-        <button class="primary" id="random-btn">Another cat</button>
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <a id="random-link" class="text-sm break-all text-muted" href="#"></a>
+        <button id="random-btn" class="shrink-0 rounded-lg border border-accent bg-accent px-3.5 py-2 font-semibold text-on-accent pointer-coarse:min-h-11">Another cat</button>
       </div>
     </div>
   </section>
 
-  <h2>Try it in your language</h2>
-  <div class="tabs" role="tablist" id="tabs"></div>
-  <div class="codebox">
-    <div class="actions">
-      <button id="copy-btn">Copy</button>
-      <button id="run-btn">Run</button>
+  <h2 class="mt-12 mb-3 text-[22px] font-bold">Try it in your language</h2>
+  <!-- One row of tabs that scrolls sideways on narrow screens instead of wrapping. -->
+  <div id="tabs" role="tablist" class="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
+  <div class="rounded-lg rounded-tl-none bg-code text-code-ink">
+    <div class="flex justify-end gap-1.5 px-2 pt-2">
+      <button id="copy-btn" class="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[13px] text-code-ink pointer-coarse:min-h-9 pointer-coarse:px-3.5">Copy</button>
+      <button id="run-btn" class="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[13px] text-code-ink pointer-coarse:min-h-9 pointer-coarse:px-3.5">Run</button>
     </div>
-    <pre><code id="code"></code></pre>
+    <pre class="overflow-x-auto px-4 pt-1 pb-4 [overflow-wrap:normal]"><code id="code"></code></pre>
   </div>
-  <div class="output" id="output">
-    <pre id="output-json"></pre>
+  <div id="output" hidden class="mt-3 grid grid-cols-1 gap-3 min-[700px]:grid-cols-[minmax(0,1fr)_220px]">
+    <pre id="output-json" class="min-w-0 overflow-x-auto rounded-lg border border-line bg-surface p-3 [overflow-wrap:normal]"></pre>
     <div id="output-img-slot"></div>
   </div>
 
-  <h2>All cats</h2>
-  <div class="grid" id="grid"></div>
-  <div id="sentinel"></div>
-  <div class="status" id="status">Loading…</div>
-  <footer class="site-footer">
+  <h2 class="mt-12 mb-3 text-[22px] font-bold">All cats</h2>
+  <!-- At least 2 columns on the smallest phones, more as the screen grows. -->
+  <div id="grid" class="grid grid-cols-[repeat(auto-fill,minmax(min(170px,calc(50%-6px)),1fr))] gap-[clamp(6px,1.2vw,12px)]"></div>
+  <div id="sentinel" class="h-px"></div>
+  <div id="status" class="p-4 text-center text-sm text-muted">Loading…</div>
+  <footer class="mt-12 border-t border-line pt-5 text-center text-sm text-muted [&_p_a]:text-ink">
     <p>Free and open source under the MIT license.
       <a href="https://github.com/manojpawarsj12/cars#add-your-own-cat-memes" rel="noopener">Add your own cat memes</a> with a pull request.</p>
-    <a class="gh" href="https://github.com/manojpawarsj12/cars" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Source code on GitHub</a>
+    <a class="mt-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 font-semibold text-ink no-underline hover:border-accent pointer-coarse:min-h-11" href="https://github.com/manojpawarsj12/cars" rel="noopener"><svg class="size-[18px] shrink-0 fill-current" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Source code on GitHub</a>
   </footer>
 </main>
 
-<dialog id="viewer">
+<dialog id="viewer" class="m-auto max-h-[95dvh] max-w-[95vw] bg-transparent p-0 backdrop:bg-black/80">
   <div id="viewer-slot"></div>
-  <p id="viewer-caption"></p>
+  <p id="viewer-caption" class="mt-2 text-center text-sm text-[#eee]"></p>
 </dialog>
 
 <script>
-const BASE = location.origin;
+// The public address, filled in at build time from SITE_URL, so the examples never show localhost.
+const BASE = "%SITE_URL%";
 
 // Images that get a src later are created here so the page never shows an empty <img>.
-const outputImg = Object.assign(new Image(), { alt: "The cat returned by the request" });
-const viewerImg = new Image();
+const outputImg = Object.assign(new Image(), { alt: "The cat returned by the request", className: "block w-full rounded-lg" });
+const viewerImg = Object.assign(new Image(), { className: "mx-auto block max-h-[85dvh] max-w-[95vw] rounded-lg" });
 document.getElementById("output-img-slot").append(outputImg);
 document.getElementById("viewer-slot").append(viewerImg);
 // The random cat is filled in by one /api/cats/random call (showRandom), not a second /cats/random request.
-const randomImg = Object.assign(new Image(), { alt: "A random cat meme" });
+const randomImg = Object.assign(new Image(), {
+  alt: "A random cat meme",
+  className: "block h-[clamp(200px,45vh,440px)] w-full rounded-lg bg-bg object-contain",
+});
 document.getElementById("random-slot").append(randomImg);
 
 // ---- Code examples. "fetch" is the default and the only one runnable in the browser.
@@ -300,10 +219,18 @@ const tabs = document.getElementById("tabs");
 const code = document.getElementById("code");
 const runBtn = document.getElementById("run-btn");
 let current = "fetch";
+// highlight.js language for each example tab.
+const LANGUAGES = { fetch: "javascript", HTML: "xml", curl: "bash", Python: "python", "Node.js": "javascript", Go: "go", Rust: "rust" };
 
 function selectTab(name) {
   current = name;
+  code.className = `language-${LANGUAGES[name]}`;
   code.textContent = examples[name];
+  // highlight.js loads async; until then (or if the CDN is down) the code shows as plain text.
+  if (window.hljs) {
+    delete code.dataset.highlighted;
+    hljs.highlightElement(code);
+  }
   runBtn.hidden = name !== "fetch" && name !== "HTML";
   for (const b of tabs.children) b.setAttribute("aria-selected", b.textContent === name);
 }
@@ -311,6 +238,7 @@ for (const name of Object.keys(examples)) {
   const b = document.createElement("button");
   b.textContent = name;
   b.setAttribute("role", "tab");
+  b.className = "shrink-0 rounded-t-lg border border-b-0 border-line bg-surface px-3 py-1.5 text-sm aria-selected:border-code aria-selected:bg-code aria-selected:text-code-ink pointer-coarse:min-h-10 pointer-coarse:px-3.5";
   b.onclick = () => selectTab(name);
   tabs.append(b);
 }
@@ -327,7 +255,7 @@ runBtn.onclick = async () => {
   const out = document.getElementById("output");
   const json = document.getElementById("output-json");
   const img = outputImg;
-  out.classList.add("show");
+  out.hidden = false;
   if (current === "HTML") {
     json.textContent = `<img src="${BASE}/cats/random">`;
     img.src = `${BASE}/cats/random?t=${Date.now()}`;
@@ -374,7 +302,9 @@ async function loadMore() {
     for (const cat of data.cats) {
       const b = document.createElement("button");
       b.setAttribute("aria-label", `Open cat #${cat.id}`);
+      b.className = "aspect-square overflow-hidden rounded-lg bg-surface";
       const img = document.createElement("img");
+      img.className = "block size-full object-cover";
       img.src = cat.url;
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
@@ -398,5 +328,6 @@ viewer.onclick = () => viewer.close();
 new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" })
   .observe(document.getElementById("sentinel"));
 </script>
+<script async src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12.0/highlight.min.js" integrity="sha384-wjfDDhOPPdjtva8vWBhWeVprSpmxisEu5aYT3q1JyACqXpdKpo3PWZTMVq24MBix" crossorigin="anonymous" onload="selectTab(current)"></script>
 </body>
 </html>

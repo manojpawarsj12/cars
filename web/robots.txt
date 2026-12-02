@@ -4,4 +4,4 @@ Allow: /
 Disallow: /api/
 Disallow: /cats/random
 
-Sitemap: https://catmemes.manojpawarsj-mp11.workers.dev/sitemap.xml
+Sitemap: %SITE_URL%/sitemap.xml

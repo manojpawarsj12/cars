@@ -39,3 +39,6 @@ archive/**
 # Node / Wrangler
 node_modules/
 .dev.vars
+
+# Built site (npm run build)
+dist/
