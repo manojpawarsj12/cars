@@ -164,7 +164,9 @@ runBtn.onclick = async () => {
   }
   json.textContent = "Loading…";
   try {
-    const cat = await (await fetch(`${BASE}/api/cats/random`)).json();
+    const res = await fetch(`${BASE}/api/cats/random`);
+    if (!res.ok) throw new Error(res.status === 429 ? "Too many requests. Wait a minute." : `HTTP ${res.status}`);
+    const cat = await res.json();
     json.textContent = JSON.stringify(cat, null, 2);
     img.src = cat.url;
   } catch (err) {

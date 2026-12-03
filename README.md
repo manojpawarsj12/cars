@@ -68,6 +68,8 @@ Your images must:
 
 Any file name is fine. Each meme gets a number when it's added. An automatic check runs on your pull request and lists any file that isn't a valid image or is too big. A maintainer then reviews the memes themselves and merges.
 
+Maintainers: see [MAINTAINERS.md](MAINTAINERS.md) for publishing merged memes and deployment setup.
+
 ## Dataset source
 
 The initial collection of cat memes uses the [Cats from Memes dataset on Kaggle](https://www.kaggle.com/datasets/vekosek/cats-from-memes).

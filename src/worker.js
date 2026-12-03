@@ -35,7 +35,9 @@ export default {
     // Per-IP rate limit (wrangler.toml [[ratelimits]]). Counted per Cloudflare location, so it
     // stops one client hammering the API; it can't save Worker requests, which are already counted.
     const ip = request.headers.get("cf-connecting-ip");
-    if (ip && !(await env.LIMITER.limit({ key: ip })).success) {
+    // One IPv6 user owns a whole /64 (the first 4 groups), so count those together.
+    const key = ip?.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+    if (key && !(await env.LIMITER.limit({ key })).success) {
       return new Response("too many requests, slow down", {
         status: 429,
         headers: { ...CORS, "retry-after": "60", "cache-control": "no-store" },
