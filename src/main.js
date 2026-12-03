@@ -15,6 +15,12 @@ for (const [name, lang] of Object.entries({ bash, go, javascript, python, rust, 
 const BASE = import.meta.env.SITE_URL;
 
 // Images that get a src later are created here so the page never shows an empty <img>.
+// Resolves once the new image has been painted and at least 1s has passed since `start`,
+// so the buttons can't be spammed even when images load instantly.
+const shown = (start) => Promise.all([
+  new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  new Promise((r) => setTimeout(r, 1000 - (Date.now() - start))),
+]);
 const outputImg = Object.assign(new Image(), { alt: "The cat returned by the request", className: "block w-full rounded-lg" });
 const viewerImg = Object.assign(new Image(), { className: "mx-auto block max-h-[85dvh] max-w-[95vw] rounded-lg" });
 document.getElementById("output-img-slot").append(outputImg);
@@ -161,6 +167,7 @@ runBtn.onclick = async () => {
   const out = document.getElementById("output");
   const json = document.getElementById("output-json");
   const img = outputImg;
+  const start = Date.now();
   out.hidden = false;
   runBtn.disabled = true;
   img.hidden = true;
@@ -185,6 +192,7 @@ runBtn.onclick = async () => {
   } catch (err) {
     json.textContent = "Request failed: " + err.message;
   } finally {
+    await shown(start);
     runBtn.disabled = false;
   }
 };
@@ -194,6 +202,7 @@ const randomBtn = document.getElementById("random-btn");
 const randomCard = document.getElementById("random-card");
 async function showRandom() {
   const link = document.getElementById("random-link");
+  const start = Date.now();
   // Loading state until the new image has actually loaded, not just the JSON.
   randomBtn.disabled = true;
   randomBtn.textContent = "Loading…";
@@ -213,10 +222,11 @@ async function showRandom() {
     link.removeAttribute("href");
     link.textContent = failure;
   } finally {
-    randomBtn.disabled = false;
-    randomBtn.textContent = "Another cat";
     randomCard.removeAttribute("aria-busy");
     randomImg.classList.remove("opacity-40");
+    await shown(start);
+    randomBtn.disabled = false;
+    randomBtn.textContent = "Another cat";
   }
 }
 randomBtn.onclick = showRandom;
