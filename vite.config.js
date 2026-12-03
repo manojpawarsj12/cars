@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     define: { "import.meta.env.SITE_URL": JSON.stringify(siteURL) },
+    // The error pages are built too; the Worker serves them for unknown URLs and crashes.
+    environments: { client: { build: { rollupOptions: { input: ["index.html", "404.html", "500.html"] } } } },
     plugins: [tailwindcss(), cloudflare(), siteUrlPlugin],
   };
 });

@@ -1,6 +1,6 @@
 /* Tailwind entry, imported by src/main.js and compiled by Vite. */
 @import "tailwindcss" source(none);
-@source "../index.html";
+@source "../*.html";
 @source "./main.js";
 
 /* Site palette as Tailwind colours: bg-bg, bg-surface, text-ink, text-muted, border-line,

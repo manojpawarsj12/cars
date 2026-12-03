@@ -146,31 +146,46 @@ for (const name of Object.keys(examples)) {
 selectTab("fetch");
 
 document.getElementById("copy-btn").onclick = async (e) => {
-  await navigator.clipboard.writeText(examples[current]);
-  e.target.textContent = "Copied";
+  try {
+    await navigator.clipboard.writeText(examples[current]);
+    e.target.textContent = "Copied";
+  } catch {
+    e.target.textContent = "Copy failed"; // e.g. clipboard blocked or page not focused
+  }
   setTimeout(() => (e.target.textContent = "Copy"), 1200);
 };
 
 // "Run" performs the same request as the example and shows what came back.
+// Disabled until the image has rendered, so one click is one request.
 runBtn.onclick = async () => {
   const out = document.getElementById("output");
   const json = document.getElementById("output-json");
   const img = outputImg;
   out.hidden = false;
-  if (current === "HTML") {
-    json.textContent = `<img src="${BASE}/cats/random">`;
-    img.src = `${BASE}/cats/random?t=${Date.now()}`;
-    return;
-  }
+  runBtn.disabled = true;
+  img.hidden = true;
   json.textContent = "Loading…";
   try {
-    const res = await fetch(`${BASE}/api/cats/random`);
-    if (!res.ok) throw new Error(res.status === 429 ? "Too many requests. Wait a minute." : `HTTP ${res.status}`);
-    const cat = await res.json();
-    json.textContent = JSON.stringify(cat, null, 2);
-    img.src = cat.url;
+    if (current === "HTML") {
+      img.src = `${BASE}/cats/random?t=${Date.now()}`;
+      json.textContent = `<img src="${BASE}/cats/random">`;
+    } else {
+      const res = await fetch(`${BASE}/api/cats/random`);
+      if (!res.ok) throw new Error(res.status === 429 ? "Too many requests. Wait a minute." : `HTTP ${res.status}`);
+      const cat = await res.json();
+      json.textContent = JSON.stringify(cat, null, 2);
+      img.src = cat.url;
+    }
+    try {
+      await img.decode();
+      img.hidden = false;
+    } catch {
+      json.textContent += "\n\nThe image couldn't be loaded.";
+    }
   } catch (err) {
     json.textContent = "Request failed: " + err.message;
+  } finally {
+    runBtn.disabled = false;
   }
 };
 
@@ -214,15 +229,21 @@ const viewer = document.getElementById("viewer");
 // 100 is the API maximum: fewer requests while scrolling.
 const PAGE_SIZE = 100;
 let page = 0, total = Infinity, loading = false;
+// Resolves when an image has loaded or failed.
+const settled = (img) =>
+  img.complete ? Promise.resolve() : new Promise((r) => (img.addEventListener("load", r), img.addEventListener("error", r)));
 
 async function loadMore() {
   if (loading || page * PAGE_SIZE >= total) return;
   loading = true;
   try {
-    const data = await (await fetch(`/api/cats?page=${page + 1}&limit=${PAGE_SIZE}`)).json();
+    const res = await fetch(`/api/cats?page=${page + 1}&limit=${PAGE_SIZE}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
     page++;
     total = data.total;
     document.getElementById("total").textContent = data.total.toLocaleString();
+    const imgs = [];
     for (const cat of data.cats) {
       const b = document.createElement("button");
       b.setAttribute("aria-label", `Open cat #${cat.id}`);
@@ -232,6 +253,13 @@ async function loadMore() {
       img.src = cat.url;
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
+      // Missing or broken image: say so instead of showing a broken-image icon.
+      img.onerror = () => {
+        b.disabled = true;
+        b.className += " grid place-items-center p-2 text-center text-xs text-muted";
+        b.replaceChildren(`#${cat.id} unavailable`);
+      };
+      imgs.push(img);
       b.append(img);
       b.onclick = () => {
         viewerImg.src = cat.url;
@@ -242,13 +270,20 @@ async function loadMore() {
       grid.append(b);
     }
     status.textContent = page * PAGE_SIZE >= total ? `That's all ${total.toLocaleString()} cats.` : "";
+    // No next page until these images have rendered. Lazy images the user skipped past
+    // may never load, so stop waiting after 10s.
+    await Promise.race([Promise.all(imgs.map(settled)), new Promise((r) => setTimeout(r, 10_000))]);
   } catch {
     // Reload, not scroll: the scroll watcher only fires again once the grid moves.
     status.textContent = "Couldn't load cats. Reload the page to try again.";
   } finally {
     loading = false;
   }
+  // Re-watch the sentinel: if it is still in range, this fires again and loads the next page.
+  if (!status.textContent) (observer.unobserve(sentinel), observer.observe(sentinel));
 }
+viewerImg.onerror = () => (document.getElementById("viewer-caption").textContent = "This image couldn't be loaded.");
 viewer.onclick = () => viewer.close();
-new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" })
-  .observe(document.getElementById("sentinel"));
+const sentinel = document.getElementById("sentinel");
+const observer = new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" });
+observer.observe(sentinel);
