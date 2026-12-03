@@ -6,9 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite build && vite preview",
-    "deploy": "vite build && wrangler deploy",
     "deploy:images": "npm run manifest && git diff --exit-code cats.json && wrangler pages deploy archive/cats_from_memes --project-name catmemes-cdn",
-    "test": "node --test",
     "manifest": "node scripts/cats.mjs manifest",
     "check": "node scripts/cats.mjs check",
     "add": "node scripts/cats.mjs add"

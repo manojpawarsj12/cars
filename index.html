@@ -62,11 +62,11 @@
         <tr><td><code>GET /api/cats?page=1&amp;limit=24</code></td><td>A page of cats (limit up to 100)</td></tr>
       </table>
     </div>
-    <div class="rounded-xl border border-line bg-surface p-3">
+    <div id="random-card" class="rounded-xl border border-line bg-surface p-3">
       <div id="random-slot"></div>
       <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <a id="random-link" class="text-sm break-all text-muted" href="#"></a>
-        <button id="random-btn" class="shrink-0 rounded-lg border border-accent bg-accent px-3.5 py-2 font-semibold text-on-accent pointer-coarse:min-h-11">Another cat</button>
+        <button id="random-btn" class="min-w-[8.5rem] shrink-0 rounded-lg border border-accent bg-accent px-3.5 py-2 font-semibold text-on-accent disabled:cursor-wait disabled:opacity-70 pointer-coarse:min-h-11">Another cat</button>
       </div>
     </div>
   </section>

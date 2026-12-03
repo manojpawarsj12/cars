@@ -16,13 +16,13 @@ export default defineConfig(({ mode }) => {
   }
   const siteURL = site.href.replace(/\/$/, "");
 
-  // Fills %SITE_URL% into index.html, and into robots.txt and sitemap.xml after the build.
+  // Fills %SITE_URL% into index.html, and into robots.txt, sitemap.xml and _headers after the build.
   const siteUrlPlugin = {
     name: "site-url",
     transformIndexHtml: { order: "pre", handler: (html) => html.replaceAll("%SITE_URL%", siteURL) },
     writeBundle(options) {
       if (this.environment.name !== "client") return;
-      for (const file of ["robots.txt", "sitemap.xml"]) {
+      for (const file of ["robots.txt", "sitemap.xml", "_headers"]) {
         const path = join(options.dir, file);
         writeFileSync(path, readFileSync(path, "utf8").replaceAll("%SITE_URL%", siteURL));
       }

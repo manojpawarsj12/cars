@@ -22,7 +22,7 @@ document.getElementById("viewer-slot").append(viewerImg);
 // The random cat is filled in by one /api/cats/random call (showRandom), not a second /cats/random request.
 const randomImg = Object.assign(new Image(), {
   alt: "A random cat meme",
-  className: "block h-[clamp(200px,45vh,440px)] w-full rounded-lg bg-bg object-contain",
+  className: "block h-[clamp(200px,45vh,440px)] w-full rounded-lg bg-bg object-contain transition-opacity motion-reduce:transition-none",
 });
 document.getElementById("random-slot").append(randomImg);
 
@@ -173,19 +173,36 @@ runBtn.onclick = async () => {
 };
 
 // ---- Random cat card
+const randomBtn = document.getElementById("random-btn");
+const randomCard = document.getElementById("random-card");
 async function showRandom() {
   const link = document.getElementById("random-link");
+  // Loading state until the new image has actually loaded, not just the JSON.
+  randomBtn.disabled = true;
+  randomBtn.textContent = "Loading…";
+  randomCard.setAttribute("aria-busy", "true");
+  randomImg.classList.add("opacity-40");
+  let failure = "Couldn't load a cat. Try again.";
   try {
-    const cat = await (await fetch("/api/cats/random")).json();
+    const res = await fetch("/api/cats/random");
+    if (res.status === 429) failure = "Too many requests. Wait a minute and try again.";
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const cat = await res.json();
     randomImg.src = cat.url;
+    await randomImg.decode();
     link.href = cat.url;
     link.textContent = `/cats/${cat.id}`;
   } catch {
     link.removeAttribute("href");
-    link.textContent = "Couldn't load a cat. Try again.";
+    link.textContent = failure;
+  } finally {
+    randomBtn.disabled = false;
+    randomBtn.textContent = "Another cat";
+    randomCard.removeAttribute("aria-busy");
+    randomImg.classList.remove("opacity-40");
   }
 }
-document.getElementById("random-btn").onclick = showRandom;
+randomBtn.onclick = showRandom;
 showRandom();
 
 // ---- Grid with infinite scroll

@@ -4,7 +4,8 @@
 import cats from "../cats.json" with { type: "json" };
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
-const CORS = { "access-control-allow-origin": "*" };
+// Public, read-only API: any site may call it. nosniff stops browsers guessing other content types.
+const CORS = { "access-control-allow-origin": "*", "x-content-type-options": "nosniff" };
 
 const json = (data, cacheControl) =>
   new Response(JSON.stringify(data), {
@@ -30,6 +31,16 @@ export default {
     const path = url.pathname;
 
     if (path === "/healthz") return new Response("ok", { headers: { "cache-control": "no-store" } });
+
+    // Per-IP rate limit (wrangler.toml [[ratelimits]]). Counted per Cloudflare location, so it
+    // stops one client hammering the API; it can't save Worker requests, which are already counted.
+    const ip = request.headers.get("cf-connecting-ip");
+    if (ip && !(await env.LIMITER.limit({ key: ip })).success) {
+      return new Response("too many requests, slow down", {
+        status: 429,
+        headers: { ...CORS, "retry-after": "60", "cache-control": "no-store" },
+      });
+    }
 
     // A page of cats: /api/cats?page=1&limit=24 (limit 1..100).
     if (path === "/api/cats") {

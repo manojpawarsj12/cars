@@ -82,9 +82,7 @@ You need Node.js 22.12 or newer.
 npm install
 cp .env.example .env      # adjust settings if needed
 npm run dev               # http://localhost:5173, the page and the API together
-npm test
 npm run preview           # production build, served locally
-npm run deploy            # build and publish to Cloudflare
 ```
 
 ## License
