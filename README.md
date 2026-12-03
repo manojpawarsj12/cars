@@ -68,16 +68,11 @@ Your images must:
 
 Any file name is fine. Each meme gets a number when it's added. An automatic check runs on your pull request and lists any file that isn't a valid image or is too big. A maintainer then reviews the memes themselves and merges.
 
-### For maintainers: publishing merged memes
+## Dataset source
 
-After merging, from an up-to-date copy of `main` that also has the full image collection:
+The initial collection of cat memes uses the [Cats from Memes dataset on Kaggle](https://www.kaggle.com/datasets/vekosek/cats-from-memes).
 
-```sh
-npm run add               # numbers the new images, moves them into the collection, updates the list
-git commit -am "Add new cat memes" && git push
-npm run deploy:images     # uploads the images (stops if your collection doesn't match the committed list)
-npm run deploy            # publishes the updated API
-```
+Thanks to the dataset contributor for making the collection available!
 
 ## Running it yourself
 
