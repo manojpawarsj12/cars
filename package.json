@@ -6,10 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite build && vite preview",
-    "deploy:images": "npm run manifest && git diff --exit-code cats.json && wrangler pages deploy archive/cats_from_memes --project-name catmemes-cdn",
-    "manifest": "node scripts/cats.mjs manifest",
-    "check": "node scripts/cats.mjs check",
-    "add": "node scripts/cats.mjs add"
+    "manifest": "go run ./cmd/cats manifest",
+    "check": "go run ./cmd/cats check",
+    "add": "go run ./cmd/cats add"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
