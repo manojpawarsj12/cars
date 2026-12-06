@@ -89,7 +89,7 @@ npm run preview           # builds the page, then serves everything from Go on h
 
 For working on the page, run `set -a; . ./.env; go run .` in one terminal and `npm run dev` in another: Vite serves the page on http://localhost:5173 and passes API and image requests to the Go server.
 
-The server serves the images from `archive/cats_from_memes/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
+The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
 
 ## License
 

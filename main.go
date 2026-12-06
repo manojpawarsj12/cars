@@ -60,7 +60,7 @@ func main() {
 		log.Fatal("SITE_URL must be the site's public address, e.g. https://cats.example.com")
 	}
 	siteURL := strings.TrimSuffix(site.String(), "/")
-	s, err := newServer(catsJSON, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "dist"), env("IMAGES_DIR", "archive/cats_from_memes"))
+	s, err := newServer(catsJSON, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "dist"), env("IMAGES_DIR", "assets"))
 	if err != nil {
 		log.Fatal(err)
 	}

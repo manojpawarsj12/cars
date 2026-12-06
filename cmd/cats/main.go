@@ -4,7 +4,7 @@
 //	go run ./cmd/cats add [dir]     move them into the dataset and rebuild cats.json
 //	go run ./cmd/cats manifest      rebuild cats.json from the dataset
 //
-// The dataset folder is CATS_DIR (default archive/cats_from_memes).
+// The dataset folder is CATS_DIR (default assets).
 package main
 
 import (
@@ -195,7 +195,7 @@ var errUsage = fmt.Errorf("usage: go run ./cmd/cats manifest | check [dir] | add
 func main() {
 	catsDir := os.Getenv("CATS_DIR")
 	if catsDir == "" {
-		catsDir = "archive/cats_from_memes"
+		catsDir = "assets"
 	}
 	if err := run(os.Args[1:], catsDir); err != nil {
 		fmt.Fprintln(os.Stderr, err)

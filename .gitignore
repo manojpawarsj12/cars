@@ -3,7 +3,7 @@
 /catmemes
 
 # The full image collection lives on the maintainer's machine and the VPS, not in git
-archive/**
+/assets/
 
 # Dependencies, build output
 node_modules/
