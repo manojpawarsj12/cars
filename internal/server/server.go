@@ -24,6 +24,8 @@ import (
 	"catmemes/internal/catalog"
 	"catmemes/internal/resize"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-playground/validator/v10"
 )
 
@@ -48,6 +50,7 @@ type Server struct {
 	images    string
 	log       *slog.Logger // gets one line per 4xx/5xx response
 	resizer   *resize.Pool
+	router    chi.Router
 }
 
 // New returns the handler for cats; siteURL is the site's public address, without a trailing slash.
@@ -72,6 +75,7 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 	for _, c := range cats {
 		s.byFile[c.File] = c
 	}
+	s.router = s.routes()
 	return s
 }
 
@@ -129,123 +133,118 @@ func (s *Server) errorPage(w http.ResponseWriter, status int) {
 
 func isAPI(p string) bool { return strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/cats/") }
 
-// statusWriter remembers the status code written, for the error log.
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.ServeHTTP(w, r) }
 
-func (w *statusWriter) WriteHeader(status int) {
-	if w.status == 0 {
-		w.status = status
-	}
-	w.ResponseWriter.WriteHeader(status)
-}
-
-func (w *statusWriter) Write(b []byte) (int, error) {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
-	return w.ResponseWriter.Write(b)
-}
-
-func (s *Server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
-	start := time.Now()
-	w := &statusWriter{ResponseWriter: rw}
-	var panicked any
-	defer func() {
-		if panicked = recover(); panicked != nil {
-			if isAPI(r.URL.Path) { // the details go to the log, never to the client
-				apiError(w, 500, "internal server error")
-			} else {
-				s.errorPage(w, 500)
-			}
-		}
-		if w.status < 400 {
-			return
-		}
-		attrs := []any{
-			"status", w.status,
-			"method", r.Method,
-			"path", r.URL.Path,
-			"query", r.URL.RawQuery,
-			"remote", r.RemoteAddr,
-			"forwarded_for", r.Header.Get("X-Forwarded-For"),
-			"user_agent", r.UserAgent(),
-			"duration_ms", time.Since(start).Milliseconds(),
-		}
-		if panicked != nil {
-			attrs = append(attrs, "panic", fmt.Sprint(panicked), "stack", string(debug.Stack()))
-		}
-		if w.status >= 500 {
-			s.log.Error("server error", attrs...)
-		} else {
-			s.log.Warn("client error", attrs...)
-		}
-	}()
-	s.handle(w, r)
-}
-
-func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
-	p := r.URL.Path
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		apiError(w, 405, "only GET and HEAD are supported")
-		return
-	}
-	if p == "/healthz" {
+func (s *Server) routes() chi.Router {
+	r := chi.NewRouter()
+	r.Use(s.logErrors, onlyGetHead, middleware.GetHead) // GetHead answers HEAD with the GET handler
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write([]byte("ok"))
-		return
-	}
-	if strings.HasPrefix(p, "/images/") {
-		s.serveImage(w, r, strings.TrimPrefix(p, "/images/"))
-		return
-	}
-	if !isAPI(p) {
-		if !s.serveStatic(w, r) {
-			s.errorPage(w, 404)
-		}
-		return
-	}
-
-	switch {
-	case p == "/api/cats": // A page of cats: /api/cats?page=1&limit=24 (limit 1..100).
-		page, ok := wholeNumber(w, r, "page", 1, 1, 1e9)
-		if !ok {
-			return
-		}
-		limit, ok := wholeNumber(w, r, "limit", 24, 1, 100)
-		if !ok {
-			return
-		}
-		out := []catOut{}
-		for i := (page - 1) * limit; i < len(s.cats) && i < page*limit; i++ {
-			out = append(out, s.toJSON(s.cats[i]))
-		}
-		// Pages only change when memes are added, so a cached copy is fine for an hour,
-		// and can be shown instantly for a week while a fresh one loads in the background.
-		writeJSON(w, 200, "public, max-age=3600, stale-while-revalidate=604800",
-			map[string]any{"total": len(s.cats), "page": page, "limit": limit, "cats": out})
-	case p == "/api/cats/random":
+	})
+	r.Get("/images/{file}", s.serveImage)
+	r.Get("/api/cats", s.listCats)
+	r.Get("/api/cats/random", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, "no-store", s.toJSON(s.cats[rand.IntN(len(s.cats))]))
-	case p == "/cats/random":
+	})
+	r.Get("/api/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
+			writeJSON(w, 200, immutable, s.toJSON(c)) // A cat's ID and data never change.
+		}
+	})
+	r.Get("/cats/random", func(w http.ResponseWriter, r *http.Request) {
 		if size, ok := parseSize(w, r.URL.Query()); ok {
 			redirect(w, s.imageURL(s.cats[rand.IntN(len(s.cats))])+size.query(), 302, "no-store")
 		}
-	case strings.HasPrefix(p, "/api/cats/") && !strings.Contains(p[len("/api/cats/"):], "/"):
-		if c, ok := s.findCat(w, p[len("/api/cats/"):]); ok {
-			writeJSON(w, 200, immutable, s.toJSON(c)) // A cat's ID and data never change.
-		}
-	case strings.HasPrefix(p, "/cats/") && !strings.Contains(p[len("/cats/"):], "/"):
-		if c, ok := s.findCat(w, p[len("/cats/"):]); ok {
+	})
+	r.Get("/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
 			if size, ok := parseSize(w, r.URL.Query()); ok {
 				redirect(w, s.imageURL(c)+size.query(), 301, immutable) // An image never changes, so its redirect is cached forever.
 			}
 		}
-	default:
-		apiError(w, 404, "unknown endpoint; see the endpoint list at /")
+	})
+	// Anything else: an unknown API endpoint, or a file of the page.
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		if isAPI(r.URL.Path) {
+			apiError(w, 404, "unknown endpoint; see the endpoint list at /")
+		} else if !s.serveStatic(w, r) {
+			s.errorPage(w, 404)
+		}
+	})
+	return r
+}
+
+// onlyGetHead answers every other method with 405, on every path.
+func onlyGetHead(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			apiError(w, 405, "only GET and HEAD are supported")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// logErrors turns a panic into a 500 response, and logs every 4xx and 5xx response.
+func (s *Server) logErrors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		w := middleware.NewWrapResponseWriter(rw, r.ProtoMajor)
+		var panicked any
+		defer func() {
+			if panicked = recover(); panicked != nil {
+				if isAPI(r.URL.Path) { // the details go to the log, never to the client
+					apiError(w, 500, "internal server error")
+				} else {
+					s.errorPage(w, 500)
+				}
+			}
+			if w.Status() < 400 {
+				return
+			}
+			attrs := []any{
+				"status", w.Status(),
+				"method", r.Method,
+				"path", r.URL.Path,
+				"query", r.URL.RawQuery,
+				"remote", r.RemoteAddr,
+				"forwarded_for", r.Header.Get("X-Forwarded-For"),
+				"user_agent", r.UserAgent(),
+				"duration_ms", time.Since(start).Milliseconds(),
+			}
+			if panicked != nil {
+				attrs = append(attrs, "panic", fmt.Sprint(panicked), "stack", string(debug.Stack()))
+			}
+			if w.Status() >= 500 {
+				s.log.Error("server error", attrs...)
+			} else {
+				s.log.Warn("client error", attrs...)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// A page of cats: /api/cats?page=1&limit=24 (limit 1..100).
+func (s *Server) listCats(w http.ResponseWriter, r *http.Request) {
+	page, ok := wholeNumber(w, r, "page", 1, 1, 1e9)
+	if !ok {
+		return
 	}
+	limit, ok := wholeNumber(w, r, "limit", 24, 1, 100)
+	if !ok {
+		return
+	}
+	out := []catOut{}
+	for i := (page - 1) * limit; i < len(s.cats) && i < page*limit; i++ {
+		out = append(out, s.toJSON(s.cats[i]))
+	}
+	// Pages only change when memes are added, so a cached copy is fine for an hour,
+	// and can be shown instantly for a week while a fresh one loads in the background.
+	writeJSON(w, 200, "public, max-age=3600, stale-while-revalidate=604800",
+		map[string]any{"total": len(s.cats), "page": page, "limit": limit, "cats": out})
 }
 
 // Parses a cat id, writing a 400/404 error when it is bad.
@@ -278,8 +277,8 @@ func wholeNumber(w http.ResponseWriter, r *http.Request, name string, fallback, 
 
 // The CDN's origin for images. Only files listed in cats.json are served, so nothing else
 // in IMAGES_DIR leaks. Images never change, so the CDN and browsers may keep them forever.
-func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file string) {
-	c, ok := s.byFile[file]
+func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.byFile[chi.URLParam(r, "file")]
 	if !ok {
 		apiError(w, 404, "no such image")
 		return
