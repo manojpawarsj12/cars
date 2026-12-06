@@ -82,8 +82,7 @@ Thanks to the dataset contributor for making the collection available!
 You need Go 1.22 or newer.
 
 ```sh
-cp .env.example .env      # adjust settings if needed
-set -a; . ./.env; set +a
+cp .env.example .env      # adjust settings if needed; the server reads it on start
 go run ./cmd/server       # http://localhost:8080, the page and the API together
 ```
 

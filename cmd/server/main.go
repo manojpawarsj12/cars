@@ -20,6 +20,9 @@ import (
 )
 
 func main() {
+	if err := loadEnvFile(".env"); err != nil {
+		log.Fatal(err)
+	}
 	site, err := url.Parse(os.Getenv("SITE_URL"))
 	if err != nil || (site.Scheme != "https" && site.Scheme != "http") || site.Host == "" {
 		log.Fatal("SITE_URL must be the site's public address, e.g. https://cats.example.com")
@@ -58,4 +61,27 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// loadEnvFile sets KEY=value lines from path, if it exists. Variables already set in the
+// environment win, so systemd's EnvironmentFile or a shell export still override it.
+func loadEnvFile(path string) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		key = strings.TrimSpace(key)
+		if !ok || key == "" || strings.HasPrefix(key, "#") {
+			continue
+		}
+		if _, set := os.LookupEnv(key); !set {
+			os.Setenv(key, strings.Trim(strings.TrimSpace(value), `"'`))
+		}
+	}
+	return nil
 }
