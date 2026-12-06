@@ -86,6 +86,8 @@ cp .env.example .env      # adjust settings if needed; the server reads it on st
 go run ./cmd/server       # http://localhost:8080, the page and the API together
 ```
 
+Every 4xx and 5xx response is logged as one JSON line to `logs/errors.log` (set `LOG_FILE` to change it). The file rotates at 50 MB and the last 5 are kept.
+
 The page is plain static files in `web/`, served as they are. Its code examples and link previews show https://cats.undefinedvoid.art; change that address in `web/` if you host it elsewhere.
 
 The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.

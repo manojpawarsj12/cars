@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"catmemes/internal/server"
 
 	"github.com/joho/godotenv"
+	"gopkg.in/natefinch/lumberjack.v2"
 )
 
 func main() {
@@ -36,7 +38,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"))
+	// 4xx/5xx responses go to LOG_FILE as JSON lines, rotated at 50 MB with 5 old files kept.
+	errorLog := &lumberjack.Logger{Filename: env("LOG_FILE", "logs/errors.log"), MaxSize: 50, MaxBackups: 5, Compress: true}
+	defer errorLog.Close()
+	logger := slog.New(slog.NewJSONHandler(errorLog, nil))
+	s := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"), logger)
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
@@ -54,7 +60,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(shutdown)
 	}()
-	log.Printf("serving %d cats on %s", len(cats), srv.Addr)
+	log.Printf("serving %d cats on %s, logging errors to %s", len(cats), srv.Addr, errorLog.Filename)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

@@ -6,15 +6,17 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"time"
 
 	"catmemes/internal/catalog"
 )
@@ -38,10 +40,12 @@ type Server struct {
 	csp       string
 	static    http.Dir
 	images    string
+	log       *slog.Logger // gets one line per 4xx/5xx response
 }
 
 // New returns the handler for cats; siteURL is the site's public address, without a trailing slash.
-func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string) *Server {
+// Every 4xx and 5xx response is logged to logger.
+func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, logger *slog.Logger) *Server {
 	if imageBase == "" {
 		imageBase = siteURL + "/images"
 	}
@@ -51,6 +55,7 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string) *S
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		static:    http.Dir(staticDir),
 		images:    imagesDir,
+		log:       logger,
 		// Only this site's own scripts and styles run; images may come from any https host (the CDN),
 		// and the code examples' Run button may call SITE_URL.
 		csp: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' " + siteURL +
@@ -116,16 +121,58 @@ func (s *Server) errorPage(w http.ResponseWriter, status int) {
 
 func isAPI(p string) bool { return strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/cats/") }
 
-func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// statusWriter remembers the status code written, for the error log.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	if w.status == 0 {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (s *Server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	w := &statusWriter{ResponseWriter: rw}
+	var panicked any
 	defer func() {
-		if err := recover(); err != nil {
-			// Log the details; never send them to the client.
-			log.Printf("unhandled error %s %s: %v", r.Method, r.URL.Path, err)
-			if isAPI(r.URL.Path) {
+		if panicked = recover(); panicked != nil {
+			if isAPI(r.URL.Path) { // the details go to the log, never to the client
 				apiError(w, 500, "internal server error")
 			} else {
 				s.errorPage(w, 500)
 			}
+		}
+		if w.status < 400 {
+			return
+		}
+		attrs := []any{
+			"status", w.status,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"query", r.URL.RawQuery,
+			"remote", r.RemoteAddr,
+			"forwarded_for", r.Header.Get("X-Forwarded-For"),
+			"user_agent", r.UserAgent(),
+			"duration_ms", time.Since(start).Milliseconds(),
+		}
+		if panicked != nil {
+			attrs = append(attrs, "panic", fmt.Sprint(panicked), "stack", string(debug.Stack()))
+		}
+		if w.status >= 500 {
+			s.log.Error("server error", attrs...)
+		} else {
+			s.log.Warn("client error", attrs...)
 		}
 	}()
 	s.handle(w, r)
@@ -227,7 +274,7 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file string)
 	}
 	f, err := os.Open(filepath.Join(s.images, c.File))
 	if err != nil {
-		log.Printf("image %s listed in cats.json but unreadable: %v", c.File, err)
+		s.log.Error("image listed in cats.json but unreadable", "file", c.File, "err", err)
 		apiError(w, 404, "no such image")
 		return
 	}
