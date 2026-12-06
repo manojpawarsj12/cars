@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
@@ -17,10 +18,13 @@ import (
 	"catmemes"
 	"catmemes/internal/catalog"
 	"catmemes/internal/server"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
-	if err := loadEnvFile(".env"); err != nil {
+	// .env is optional; variables already in the environment (e.g. from systemd) win over it.
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatal(err)
 	}
 	site, err := url.Parse(os.Getenv("SITE_URL"))
@@ -61,27 +65,4 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-// loadEnvFile sets KEY=value lines from path, if it exists. Variables already set in the
-// environment win, so systemd's EnvironmentFile or a shell export still override it.
-func loadEnvFile(path string) error {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
-		key = strings.TrimSpace(key)
-		if !ok || key == "" || strings.HasPrefix(key, "#") {
-			continue
-		}
-		if _, set := os.LookupEnv(key); !set {
-			os.Setenv(key, strings.Trim(strings.TrimSpace(value), `"'`))
-		}
-	}
-	return nil
 }
