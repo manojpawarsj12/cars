@@ -1,5 +1,4 @@
-// Page script: random cat card, code examples, infinite-scroll grid.
-// Plain JavaScript loaded straight by the browser: no build step. highlight.js is self-hosted in vendor/.
+// Page script: random cat, code examples, infinite-scroll grid. No build step.
 import hljs from "./vendor/highlight/core.min.js";
 import bash from "./vendor/highlight/languages/bash.min.js";
 import go from "./vendor/highlight/languages/go.min.js";
@@ -10,14 +9,26 @@ import xml from "./vendor/highlight/languages/xml.min.js";
 
 for (const [name, lang] of Object.entries({ bash, go, javascript, python, rust, xml })) hljs.registerLanguage(name, lang);
 
-// The address this page is served from, so the examples work wherever the site runs.
 const BASE = location.origin;
-// Resized copies (?width=) for small views: much smaller downloads than the originals.
-const sized = (url, width) => `${url}${url.includes("?") ? "&" : "?"}width=${width}`;
+// This server's copy of an image: it has them all and can resize.
+const local = (url) => `/images/${new URL(url, location.href).pathname.split("/").pop()}`;
+const sized = (url, width) => `${local(url)}?width=${width}`;
+// Swap a failed CDN image for this server's copy; false if already local.
+const fallBack = (img) => {
+  if (new URL(img.src).origin === location.origin) return false;
+  img.src = local(img.src);
+  return true;
+};
+const decodeOrFallBack = async (img) => {
+  try {
+    await img.decode();
+  } catch (err) {
+    if (!fallBack(img)) throw err;
+    await img.decode();
+  }
+};
 
-// Images that get a src later are created here so the page never shows an empty <img>.
-// Resolves once the new image has been painted and at least 1s has passed since `start`,
-// so the buttons can't be spammed even when images load instantly.
+// Resolves once painted and at least 1s after start, so buttons can't be spammed.
 const shown = (start) => Promise.all([
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   new Promise((r) => setTimeout(r, 1000 - (Date.now() - start))),
@@ -26,14 +37,13 @@ const outputImg = Object.assign(new Image(), { alt: "The cat returned by the req
 const viewerImg = Object.assign(new Image(), { className: "mx-auto block max-h-[85dvh] max-w-[95vw] rounded-lg" });
 document.getElementById("output-img-slot").append(outputImg);
 document.getElementById("viewer-slot").append(viewerImg);
-// The random cat is filled in by one /api/cats/random call (showRandom), not a second /cats/random request.
 const randomImg = Object.assign(new Image(), {
   alt: "A random cat meme",
   className: "block h-[clamp(200px,45vh,440px)] w-full rounded-lg bg-bg object-contain transition-opacity motion-reduce:transition-none",
 });
 document.getElementById("random-slot").append(randomImg);
 
-// ---- Code examples. "fetch" is the default and the only one runnable in the browser.
+// ---- Code examples
 const examples = {
   "fetch": `// Get a random cat as JSON, then show the image
 const res = await fetch("${BASE}/api/cats/random");
@@ -136,14 +146,13 @@ const tabs = document.getElementById("tabs");
 const code = document.getElementById("code");
 const runBtn = document.getElementById("run-btn");
 let current = "fetch";
-// highlight.js language for each example tab.
 const LANGUAGES = { fetch: "javascript", HTML: "xml", curl: "bash", Python: "python", "Node.js": "javascript", Go: "go", Rust: "rust" };
 
 function selectTab(name) {
   current = name;
   code.className = `language-${LANGUAGES[name]}`;
   code.textContent = examples[name];
-  delete code.dataset.highlighted; // allow re-highlighting the same element
+  delete code.dataset.highlighted;
   hljs.highlightElement(code);
   runBtn.hidden = name !== "fetch" && name !== "HTML";
   for (const b of tabs.children) b.setAttribute("aria-selected", b.textContent === name);
@@ -163,13 +172,12 @@ document.getElementById("copy-btn").onclick = async (e) => {
     await navigator.clipboard.writeText(examples[current]);
     e.target.textContent = "Copied";
   } catch {
-    e.target.textContent = "Copy failed"; // e.g. clipboard blocked or page not focused
+    e.target.textContent = "Copy failed";
   }
   setTimeout(() => (e.target.textContent = "Copy"), 1200);
 };
 
-// "Run" performs the same request as the example and shows what came back.
-// Disabled until the image has rendered, so one click is one request.
+// "Run" sends the example's request and shows the result.
 runBtn.onclick = async () => {
   const out = document.getElementById("output");
   const json = document.getElementById("output-json");
@@ -191,7 +199,7 @@ runBtn.onclick = async () => {
       img.src = cat.url;
     }
     try {
-      await img.decode();
+      await decodeOrFallBack(img);
       img.hidden = false;
     } catch {
       json.textContent += "\n\nThe image couldn't be loaded.";
@@ -204,13 +212,12 @@ runBtn.onclick = async () => {
   }
 };
 
-// ---- Random cat card
+// ---- Random cat
 const randomBtn = document.getElementById("random-btn");
 const randomCard = document.getElementById("random-card");
 async function showRandom() {
   const link = document.getElementById("random-link");
   const start = Date.now();
-  // Loading state until the new image has actually loaded, not just the JSON.
   randomBtn.disabled = true;
   randomBtn.textContent = "Loading…";
   randomCard.setAttribute("aria-busy", "true");
@@ -241,10 +248,8 @@ showRandom();
 const grid = document.getElementById("grid");
 const status = document.getElementById("status");
 const viewer = document.getElementById("viewer");
-// 100 is the API maximum: fewer requests while scrolling.
 const PAGE_SIZE = 100;
 let page = 0, total = Infinity, loading = false;
-// Resolves when an image has loaded or failed.
 const settled = (img) =>
   img.complete ? Promise.resolve() : new Promise((r) => (img.addEventListener("load", r), img.addEventListener("error", r)));
 
@@ -265,10 +270,9 @@ async function loadMore() {
       b.className = "aspect-square overflow-hidden rounded-lg bg-surface";
       const img = document.createElement("img");
       img.className = "block size-full object-cover";
-      img.src = sized(cat.url, 400); // thumbnails; the viewer opens the original
+      img.src = sized(cat.url, 400);
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
-      // Missing or broken image: say so instead of showing a broken-image icon.
       img.onerror = () => {
         b.disabled = true;
         b.className += " grid place-items-center p-2 text-center text-xs text-muted";
@@ -285,19 +289,17 @@ async function loadMore() {
       grid.append(b);
     }
     status.textContent = page * PAGE_SIZE >= total ? `That's all ${total.toLocaleString()} cats.` : "";
-    // No next page until these images have rendered. Lazy images the user skipped past
-    // may never load, so stop waiting after 10s.
+    // Wait for these images (at most 10s) before loading the next page.
     await Promise.race([Promise.all(imgs.map(settled)), new Promise((r) => setTimeout(r, 10_000))]);
   } catch {
-    // Reload, not scroll: the scroll watcher only fires again once the grid moves.
     status.textContent = "Couldn't load cats. Reload the page to try again.";
   } finally {
     loading = false;
   }
-  // Re-watch the sentinel: if it is still in range, this fires again and loads the next page.
+  // Re-observe so a still-visible sentinel loads the next page.
   if (!status.textContent) (observer.unobserve(sentinel), observer.observe(sentinel));
 }
-viewerImg.onerror = () => (document.getElementById("viewer-caption").textContent = "This image couldn't be loaded.");
+viewerImg.onerror = () => fallBack(viewerImg) || (document.getElementById("viewer-caption").textContent = "This image couldn't be loaded.");
 viewer.onclick = () => viewer.close();
 const sentinel = document.getElementById("sentinel");
 const observer = new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" });

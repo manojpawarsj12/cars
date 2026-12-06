@@ -1,6 +1,4 @@
-// Package server is the HTTP handler: the JSON API, the image origin and the page's static files.
-// Images are served from imagesDir at /images/{file}; a CDN in front caches them, and every miss
-// is read from those local files. API image URLs point at imageBase, or at siteURL/images if empty.
+// Package server serves the JSON API, the images and the page.
 package server
 
 import (
@@ -41,21 +39,20 @@ const immutable = "public, max-age=31536000, immutable"
 
 var wholeNum = regexp.MustCompile(`^\d{1,9}$`)
 
-// Server serves the site; create it with New.
 type Server struct {
 	cats      []catalog.Cat
 	byFile    map[string]catalog.Cat
-	imageBase string // no trailing slash
-	csp       string // Content-Security-Policy for every response
+	imageBase string
+	origin    string
+	csp       string
 	static    http.Dir
 	images    string
-	log       *slog.Logger // gets one line per 4xx/5xx response
+	log       *slog.Logger
 	resizer   *resize.Pool
 	router    chi.Router
 }
 
-// New returns the handler for cats; siteURL is the site's public address, without a trailing slash.
-// Every 4xx and 5xx response is logged to logger.
+// New returns the site's handler. siteURL has no trailing slash.
 func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, logger *slog.Logger) *Server {
 	if imageBase == "" {
 		imageBase = siteURL + "/images"
@@ -64,12 +61,12 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		cats:      cats,
 		byFile:    make(map[string]catalog.Cat, len(cats)),
 		imageBase: strings.TrimSuffix(imageBase, "/"),
+		origin:    siteURL + "/images",
 		static:    http.Dir(staticDir),
 		images:    imagesDir,
 		log:       logger,
 		resizer:   resize.NewPool(runtime.NumCPU()),
-		// Only this site's own scripts and styles run; images may come from any https host (the CDN),
-		// and the code examples' Run button may call SITE_URL.
+		// Scripts and styles from this site only; images from any https host.
 		csp: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' " + siteURL +
 			"; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
 	}
@@ -82,11 +79,18 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 
 func (s *Server) imageURL(c catalog.Cat) string { return s.imageBase + "/" + url.PathEscape(c.File) }
 
+// Originals redirect to the CDN; resized copies to this server, the only one that resizes.
+func (s *Server) redirectURL(c catalog.Cat, size sizeParams) string {
+	if !size.set() {
+		return s.imageURL(c)
+	}
+	return s.origin + "/" + url.PathEscape(c.File) + size.query()
+}
+
 func (s *Server) toJSON(c catalog.Cat) catOut {
 	return catOut{ID: c.ID, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
-// Public, read-only API: any site may call it.
 func cors(h http.Header) {
 	h.Set("Access-Control-Allow-Origin", "*")
 }
@@ -99,7 +103,6 @@ func writeJSON(w http.ResponseWriter, status int, cacheControl string, data any)
 	json.NewEncoder(w).Encode(data)
 }
 
-// Every API error is JSON: { "error": "<what went wrong>" }, never cached.
 func apiError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, "no-store", map[string]string{"error": msg})
 }
@@ -111,11 +114,10 @@ func redirect(w http.ResponseWriter, location string, status int, cacheControl s
 	w.WriteHeader(status)
 }
 
-// An HTML error page from the built site (404.html or 500.html), with the right status.
 func (s *Server) errorPage(w http.ResponseWriter, status int) {
 	w.Header().Set("Cache-Control", "no-store")
 	page, err := os.ReadFile(filepath.Join(string(s.static), strconv.Itoa(status)+".html"))
-	if err != nil { // plain text if the page itself can't be loaded
+	if err != nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(status)
 		if status == 404 {
@@ -136,7 +138,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.Se
 
 func (s *Server) routes() chi.Router {
 	r := chi.NewRouter()
-	// Security headers on every response. nosniff stops browsers guessing other content types.
 	headers := secure.New(secure.Options{
 		ContentSecurityPolicy:   s.csp,
 		ContentTypeNosniff:      true,
@@ -146,9 +147,9 @@ func (s *Server) routes() chi.Router {
 		CrossOriginOpenerPolicy: "same-origin",
 		STSSeconds:              31536000,
 		STSIncludeSubdomains:    true,
-		ForceSTSHeader:          true, // HTTPS ends at the proxy in front, so this server only sees plain HTTP
+		ForceSTSHeader:          true, // TLS ends at Traefik.
 	})
-	r.Use(s.logRequests, headers.Handler, onlyGetHead, middleware.GetHead) // GetHead answers HEAD with the GET handler
+	r.Use(s.logRequests, headers.Handler, onlyGetHead, middleware.GetHead)
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write([]byte("ok"))
@@ -160,22 +161,21 @@ func (s *Server) routes() chi.Router {
 	})
 	r.Get("/api/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
-			writeJSON(w, 200, immutable, s.toJSON(c)) // A cat's ID and data never change.
+			writeJSON(w, 200, immutable, s.toJSON(c))
 		}
 	})
 	r.Get("/cats/random", func(w http.ResponseWriter, r *http.Request) {
 		if size, ok := parseSize(w, r.URL.Query()); ok {
-			redirect(w, s.imageURL(s.cats[rand.IntN(len(s.cats))])+size.query(), 302, "no-store")
+			redirect(w, s.redirectURL(s.cats[rand.IntN(len(s.cats))], size), 302, "no-store")
 		}
 	})
 	r.Get("/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
 			if size, ok := parseSize(w, r.URL.Query()); ok {
-				redirect(w, s.imageURL(c)+size.query(), 301, immutable) // An image never changes, so its redirect is cached forever.
+				redirect(w, s.redirectURL(c, size), 301, immutable)
 			}
 		}
 	})
-	// Anything else: an unknown API endpoint, or a file of the page.
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		if isAPI(r.URL.Path) {
 			apiError(w, 404, "unknown endpoint; see the endpoint list at /")
@@ -186,7 +186,6 @@ func (s *Server) routes() chi.Router {
 	return r
 }
 
-// onlyGetHead answers every other method with 405, on every path.
 func onlyGetHead(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -198,8 +197,7 @@ func onlyGetHead(next http.Handler) http.Handler {
 	})
 }
 
-// logRequests turns a panic into a 500 response, and logs every 4xx and 5xx response
-// and every request that asks for a resized image (?width= or ?height=).
+// logRequests recovers panics as 500s and logs 4xx/5xx responses and resize requests.
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -207,7 +205,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		var panicked any
 		defer func() {
 			if panicked = recover(); panicked != nil {
-				if isAPI(r.URL.Path) { // the details go to the log, never to the client
+				if isAPI(r.URL.Path) {
 					apiError(w, 500, "internal server error")
 				} else {
 					s.errorPage(w, 500)
@@ -244,7 +242,6 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 	})
 }
 
-// A page of cats: /api/cats?page=1&limit=24 (limit 1..100).
 func (s *Server) listCats(w http.ResponseWriter, r *http.Request) {
 	page, ok := wholeNumber(w, r, "page", 1, 1, 1e9)
 	if !ok {
@@ -258,13 +255,11 @@ func (s *Server) listCats(w http.ResponseWriter, r *http.Request) {
 	for i := (page - 1) * limit; i < len(s.cats) && i < page*limit; i++ {
 		out = append(out, s.toJSON(s.cats[i]))
 	}
-	// Pages only change when memes are added, so a cached copy is fine for an hour,
-	// and can be shown instantly for a week while a fresh one loads in the background.
+	// Pages change only when memes are added.
 	writeJSON(w, 200, "public, max-age=3600, stale-while-revalidate=604800",
 		map[string]any{"total": len(s.cats), "page": page, "limit": limit, "cats": out})
 }
 
-// Parses a cat id, writing a 400/404 error when it is bad.
 func (s *Server) findCat(w http.ResponseWriter, raw string) (catalog.Cat, bool) {
 	if !wholeNum.MatchString(raw) {
 		apiError(w, 400, "id must be a positive whole number, e.g. /cats/42")
@@ -278,7 +273,6 @@ func (s *Server) findCat(w http.ResponseWriter, raw string) (catalog.Cat, bool) 
 	return s.cats[id-1], true
 }
 
-// Parses an optional whole-number query parameter, writing a 400 error when it is bad.
 func wholeNumber(w http.ResponseWriter, r *http.Request, name string, fallback, min, max int) (int, bool) {
 	q := r.URL.Query()
 	if !q.Has(name) {
@@ -292,8 +286,7 @@ func wholeNumber(w http.ResponseWriter, r *http.Request, name string, fallback, 
 	return n, true
 }
 
-// The CDN's origin for images. Only files listed in cats.json are served, so nothing else
-// in IMAGES_DIR leaks. Images never change, so the CDN and browsers may keep them forever.
+// serveImage serves only files listed in cats.json.
 func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
 	c, ok := s.byFile[chi.URLParam(r, "file")]
 	if !ok {
@@ -318,17 +311,17 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cors(w.Header())
-	w.Header().Set("Cache-Control", immutable) // the URL includes the size, so a resized copy never changes either
+	w.Header().Set("Cache-Control", immutable)
 	if !size.set() {
 		w.Header().Set("Content-Type", c.Type)
 		http.ServeContent(w, r, c.File, st.ModTime(), f)
 		return
 	}
-	// shortcut: resized copies aren't stored, so each size is recomputed until the CDN caches it; add a disk cache if CPU becomes a problem.
+	// Resized copies aren't stored; Cloudflare caches them.
 	data, contentType, err := s.resizer.Resize(r.Context(), path, size.width(), size.height())
 	if err != nil {
 		if r.Context().Err() != nil {
-			return // the client went away
+			return
 		}
 		s.log.Error("resize failed", "file", c.File, "err", err)
 		apiError(w, 500, "internal server error")
@@ -342,14 +335,12 @@ const maxSide = 4000
 
 var validate = validator.New(validator.WithRequiredStructEnabled())
 
-// sizeParams are the optional ?width= and ?height= of an image request, in pixels.
-// Give one to keep the aspect ratio, or both for exactly that size.
+// sizeParams holds ?width= and ?height=. One keeps the aspect ratio; both set the exact size.
 type sizeParams struct {
 	Width  *int `validate:"omitempty,min=1,max=4000"`
 	Height *int `validate:"omitempty,min=1,max=4000"`
 }
 
-// parseSize reads ?width= and ?height=, writing a 400 error when either is bad.
 func parseSize(w http.ResponseWriter, q url.Values) (sizeParams, bool) {
 	var p sizeParams
 	for _, f := range []struct {
@@ -371,7 +362,7 @@ func parseSize(w http.ResponseWriter, q url.Values) (sizeParams, bool) {
 		apiError(w, 400, fmt.Sprintf("%s must be a whole number from 1 to %d", strings.ToLower(errs[0].Field()), maxSide))
 		return p, false
 	} else if err != nil {
-		panic(err) // only a bad struct tag gets here
+		panic(err) // unreachable unless a struct tag is wrong
 	}
 	return p, true
 }
@@ -387,7 +378,6 @@ func deref(n *int) int {
 	return *n
 }
 
-// query is the size as a query string ("?width=200"), or "" when no size was given.
 func (p sizeParams) query() string {
 	v := url.Values{}
 	if p.Width != nil {
@@ -402,13 +392,13 @@ func (p sizeParams) query() string {
 	return "?" + v.Encode()
 }
 
-// Serves a file from the built site; false if there is no such file (directories are never listed).
+// serveStatic serves a file from web/; false if there is none.
 func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	p := r.URL.Path
 	if p == "/" {
 		p = "/index.html"
 	}
-	f, err := s.static.Open(p) // http.Dir rejects paths that escape the folder
+	f, err := s.static.Open(p) // http.Dir rejects paths outside the folder
 	if err != nil {
 		return false
 	}
@@ -418,9 +408,8 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	h := w.Header()
-	// stale-while-revalidate: show the cached copy instantly, fetch a fresh one in the background.
 	switch {
-	case strings.HasPrefix(p, "/assets/"): // names carry a content hash: an edited file needs a new name
+	case strings.HasPrefix(p, "/assets/"):
 		h.Set("Cache-Control", immutable)
 	case p == "/favicon.svg" || p == "/apple-touch-icon.png":
 		h.Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000")

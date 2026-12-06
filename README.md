@@ -16,7 +16,7 @@ A free, open collection of cat memes. Browse them on the website, or use them in
 
 ### Resize an image
 
-Add `width`, `height` or both (in pixels, 1 to 4000) to any image link: `/cats/{id}`, `/cats/random` or a `url` from the JSON.
+Add `width`, `height` or both (in pixels, 1 to 4000) to `/cats/{id}` or `/cats/random`. They redirect to the resized image on this site, at `/images/{file}?width=…`.
 
 - One of them keeps the shape: `/cats/42?width=300` is 300 pixels wide.
 - Both give exactly that size, stretching if needed: `/cats/42?width=200&height=200`.
@@ -56,7 +56,7 @@ The website has more examples in Python, Node.js, Go and Rust.
 - The API can be used from any website (CORS is open).
 - A cat meme's ID and image never change, so it's safe to save links to them.
 - `random` gives a different cat on every request.
-- Loading lots of images? Use the `url` field from the JSON. It points straight at the image CDN, which is faster and has no request limits. `/cats/{id}` and `/cats/random` are shortcuts that redirect there.
+- Loading lots of images? Use the `url` field from the JSON. It points straight at the image CDN, which is faster and has no request limits. `/cats/{id}` and `/cats/random` are shortcuts that redirect there (resized ones redirect to this site, since the CDN serves only originals). If an image doesn't load from the CDN, the website loads this site's copy instead.
 - Each IP address may make about 120 API requests a minute (bursts of up to 60), and 30 resized-image requests a minute. Over that you get status 429 with a `Retry-After` header saying how many seconds to wait.
 - Errors come back as JSON, like `{ "error": "no cat with id 99999; ids run from 1 to 2283" }`, with status 400 (bad id, `page`, `limit`, `width` or `height`), 404 (no such cat or endpoint), 405 (not GET) or 500.
 
@@ -97,7 +97,7 @@ Every 4xx and 5xx response, and every resize request, is logged as one JSON line
 
 The page is plain static files in `web/`, served as they are, with no build step: edit `web/index.html` and `web/app.js` directly. highlight.js is self-hosted in `web/vendor/`. The code examples use whatever address the page is opened on; the link previews and `robots.txt`/`sitemap.xml` name https://cats.undefinedvoid.art, so change those if you host it elsewhere.
 
-The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
+The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`. Resized images still come from this server, and the page falls back to its copy when the CDN fails.
 
 ### Deploying with Docker
 
