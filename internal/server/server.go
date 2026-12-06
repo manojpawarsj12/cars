@@ -1,38 +1,23 @@
-// Cat memes server for a VPS: the JSON API, the image origin and the page (static files in web/).
-// The image list is the embedded cats.json. Images are served from IMAGES_DIR at /images/{file};
-// a CDN in front of this server caches them, and every miss is read from those local files.
-// If IMAGE_BASE_URL is set, API URLs point there (a CDN pull zone); otherwise at SITE_URL/images.
-package main
+// Package server is the HTTP handler: the JSON API, the image origin and the page's static files.
+// Images are served from imagesDir at /images/{file}; a CDN in front caches them, and every miss
+// is read from those local files. API image URLs point at imageBase, or at siteURL/images if empty.
+package server
 
 import (
-	"context"
-	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
+
+	"catmemes/internal/catalog"
 )
-
-//go:embed cats.json
-var catsJSON []byte
-
-type cat struct {
-	ID   int    `json:"id"`
-	File string `json:"file"`
-	Type string `json:"type"`
-	Size int64  `json:"size"`
-}
 
 type catOut struct {
 	ID   int    `json:"id"`
@@ -45,66 +30,24 @@ const immutable = "public, max-age=31536000, immutable"
 
 var wholeNum = regexp.MustCompile(`^\d{1,9}$`)
 
-type server struct {
-	cats      []cat
-	byFile    map[string]cat
+// Server serves the site; create it with New.
+type Server struct {
+	cats      []catalog.Cat
+	byFile    map[string]catalog.Cat
 	imageBase string // no trailing slash
 	csp       string
 	static    http.Dir
 	images    string
 }
 
-func main() {
-	site, err := url.Parse(os.Getenv("SITE_URL"))
-	if err != nil || (site.Scheme != "https" && site.Scheme != "http") || site.Host == "" {
-		log.Fatal("SITE_URL must be the site's public address, e.g. https://cats.example.com")
-	}
-	siteURL := strings.TrimSuffix(site.String(), "/")
-	s, err := newServer(catsJSON, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"))
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	srv := &http.Server{
-		Addr:              env("ADDR", ":8080"),
-		Handler:           s,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	}
-	go func() {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		srv.Shutdown(shutdown)
-	}()
-	log.Printf("serving %d cats on %s, images at %s", len(s.cats), srv.Addr, s.imageBase)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
-	}
-}
-
-func env(name, fallback string) string {
-	if v := os.Getenv(name); v != "" {
-		return v
-	}
-	return fallback
-}
-
-func newServer(data []byte, siteURL, imageBase, staticDir, imagesDir string) (*server, error) {
-	var cats []cat
-	if err := json.Unmarshal(data, &cats); err != nil {
-		return nil, fmt.Errorf("cats.json: %w", err)
-	}
+// New returns the handler for cats; siteURL is the site's public address, without a trailing slash.
+func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string) *Server {
 	if imageBase == "" {
 		imageBase = siteURL + "/images"
 	}
-	s := &server{
+	s := &Server{
 		cats:      cats,
-		byFile:    make(map[string]cat, len(cats)),
+		byFile:    make(map[string]catalog.Cat, len(cats)),
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		static:    http.Dir(staticDir),
 		images:    imagesDir,
@@ -116,12 +59,12 @@ func newServer(data []byte, siteURL, imageBase, staticDir, imagesDir string) (*s
 	for _, c := range cats {
 		s.byFile[c.File] = c
 	}
-	return s, nil
+	return s
 }
 
-func (s *server) imageURL(c cat) string { return s.imageBase + "/" + url.PathEscape(c.File) }
+func (s *Server) imageURL(c catalog.Cat) string { return s.imageBase + "/" + url.PathEscape(c.File) }
 
-func (s *server) toJSON(c cat) catOut {
+func (s *Server) toJSON(c catalog.Cat) catOut {
 	return catOut{ID: c.ID, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
@@ -152,7 +95,7 @@ func redirect(w http.ResponseWriter, location string, status int, cacheControl s
 }
 
 // An HTML error page from the built site (404.html or 500.html), with the right status.
-func (s *server) errorPage(w http.ResponseWriter, status int) {
+func (s *Server) errorPage(w http.ResponseWriter, status int) {
 	w.Header().Set("Cache-Control", "no-store")
 	page, err := os.ReadFile(filepath.Join(string(s.static), strconv.Itoa(status)+".html"))
 	if err != nil { // plain text if the page itself can't be loaded
@@ -173,7 +116,7 @@ func (s *server) errorPage(w http.ResponseWriter, status int) {
 
 func isAPI(p string) bool { return strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/cats/") }
 
-func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		if err := recover(); err != nil {
 			// Log the details; never send them to the client.
@@ -188,7 +131,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.handle(w, r)
 }
 
-func (s *server) handle(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	p := r.URL.Path
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -247,15 +190,15 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 }
 
 // Parses a cat id, writing a 400/404 error when it is bad.
-func (s *server) findCat(w http.ResponseWriter, raw string) (cat, bool) {
+func (s *Server) findCat(w http.ResponseWriter, raw string) (catalog.Cat, bool) {
 	if !wholeNum.MatchString(raw) {
 		apiError(w, 400, "id must be a positive whole number, e.g. /cats/42")
-		return cat{}, false
+		return catalog.Cat{}, false
 	}
 	id, _ := strconv.Atoi(raw)
 	if id < 1 || id > len(s.cats) {
 		apiError(w, 404, fmt.Sprintf("no cat with id %d; ids run from 1 to %d", id, len(s.cats)))
-		return cat{}, false
+		return catalog.Cat{}, false
 	}
 	return s.cats[id-1], true
 }
@@ -276,7 +219,7 @@ func wholeNumber(w http.ResponseWriter, r *http.Request, name string, fallback, 
 
 // The CDN's origin for images. Only files listed in cats.json are served, so nothing else
 // in IMAGES_DIR leaks. Images never change, so the CDN and browsers may keep them forever.
-func (s *server) serveImage(w http.ResponseWriter, r *http.Request, file string) {
+func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file string) {
 	c, ok := s.byFile[file]
 	if !ok {
 		apiError(w, 404, "no such image")
@@ -300,7 +243,7 @@ func (s *server) serveImage(w http.ResponseWriter, r *http.Request, file string)
 	http.ServeContent(w, r, c.File, st.ModTime(), f)
 }
 
-func (s *server) securityHeaders(h http.Header) {
+func (s *Server) securityHeaders(h http.Header) {
 	h.Set("Content-Security-Policy", s.csp)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -310,7 +253,7 @@ func (s *server) securityHeaders(h http.Header) {
 }
 
 // Serves a file from the built site; false if there is no such file (directories are never listed).
-func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
+func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	p := r.URL.Path
 	if p == "/" {
 		p = "/index.html"

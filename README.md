@@ -84,12 +84,25 @@ You need Go 1.22 or newer.
 ```sh
 cp .env.example .env      # adjust settings if needed
 set -a; . ./.env; set +a
-go run .                  # http://localhost:8080, the page and the API together
+go run ./cmd/server       # http://localhost:8080, the page and the API together
 ```
 
 The page is plain static files in `web/`, served as they are. Its code examples and link previews show https://cats.undefinedvoid.art; change that address in `web/` if you host it elsewhere.
 
 The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
+
+### Project layout
+
+| Path | What it is |
+|---|---|
+| `cmd/server/` | The web server (reads its settings from the environment) |
+| `cmd/cats/` | The image tool: `check`, `add` and `manifest` |
+| `internal/server/` | The API, image and page handlers |
+| `internal/catalog/` | Reading, building and checking the image list |
+| `catmemes.go`, `cats.json` | The image list, built into the binaries |
+| `web/` | The page, as static files |
+| `assets/` | The images (not in git) |
+| `deploy/` | The systemd unit for the VPS |
 
 ## License
 

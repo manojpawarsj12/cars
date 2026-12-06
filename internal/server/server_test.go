@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"net/http/httptest"
@@ -6,23 +6,21 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"catmemes/internal/catalog"
 )
 
-func testServer(t *testing.T) *server {
+func testServer(t *testing.T) *Server {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "1.jpg"), []byte("\xff\xd8\xffjpeg"), 0o644)
 	os.WriteFile(filepath.Join(dir, "secret.txt"), []byte("nope"), 0o644)
 	os.WriteFile(filepath.Join(dir, "404.html"), []byte("<h1>404</h1>"), 0o644)
 	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<h1>home</h1>"), 0o644)
-	s, err := newServer([]byte(`[{"id":1,"file":"1.jpg","type":"image/jpeg","size":7},{"id":2,"file":"2.png","type":"image/png","size":9}]`),
-		"https://cats.test", "", dir, dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	cats := []catalog.Cat{{ID: 1, File: "1.jpg", Type: "image/jpeg", Size: 7}, {ID: 2, File: "2.png", Type: "image/png", Size: 9}}
+	return New(cats, "https://cats.test", "", dir, dir)
 }
 
-func get(s *server, method, target string) *httptest.ResponseRecorder {
+func get(s *Server, method, target string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, httptest.NewRequest(method, target, nil))
 	return w

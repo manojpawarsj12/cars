@@ -23,7 +23,7 @@ One-time setup on the VPS: create a `catmemes` user and `/srv/catmemes`, put `.e
 Each deploy, from a machine with the full image collection (`vps` is your SSH host):
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o catmemes .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o catmemes ./cmd/server
 rsync -a --delete web/ vps:/srv/catmemes/web/
 rsync -a assets/ vps:/srv/catmemes/assets/
 rsync -a catmemes vps:/srv/catmemes/catmemes

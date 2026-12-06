@@ -1,4 +1,4 @@
-package main
+package catalog
 
 import (
 	"os"
@@ -15,11 +15,11 @@ func TestCheckAndManifest(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "fake.gif"), []byte("hello"), 0o644)
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
 
-	problems, err := check(dir)
+	problems, err := Check(dir)
 	if err != nil || len(problems) != 2 || !strings.Contains(problems[0], "not a real image/gif") || !strings.Contains(problems[1], "only .jpg") {
 		t.Fatalf("check: %v %v", problems, err)
 	}
-	cats, _ := manifest(dir)
+	cats, _ := Manifest(dir)
 	var files []string
 	for _, c := range cats {
 		files = append(files, c.File)
