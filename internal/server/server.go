@@ -4,7 +4,9 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -13,12 +15,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
 	"catmemes/internal/catalog"
+	"catmemes/internal/resize"
+
+	"github.com/go-playground/validator/v10"
 )
 
 type catOut struct {
@@ -41,6 +47,7 @@ type Server struct {
 	static    http.Dir
 	images    string
 	log       *slog.Logger // gets one line per 4xx/5xx response
+	resizer   *resize.Pool
 }
 
 // New returns the handler for cats; siteURL is the site's public address, without a trailing slash.
@@ -56,6 +63,7 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		static:    http.Dir(staticDir),
 		images:    imagesDir,
 		log:       logger,
+		resizer:   resize.NewPool(runtime.NumCPU()),
 		// Only this site's own scripts and styles run; images may come from any https host (the CDN),
 		// and the code examples' Run button may call SITE_URL.
 		csp: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' " + siteURL +
@@ -222,14 +230,18 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	case p == "/api/cats/random":
 		writeJSON(w, 200, "no-store", s.toJSON(s.cats[rand.IntN(len(s.cats))]))
 	case p == "/cats/random":
-		redirect(w, s.imageURL(s.cats[rand.IntN(len(s.cats))]), 302, "no-store")
+		if size, ok := parseSize(w, r.URL.Query()); ok {
+			redirect(w, s.imageURL(s.cats[rand.IntN(len(s.cats))])+size.query(), 302, "no-store")
+		}
 	case strings.HasPrefix(p, "/api/cats/") && !strings.Contains(p[len("/api/cats/"):], "/"):
 		if c, ok := s.findCat(w, p[len("/api/cats/"):]); ok {
 			writeJSON(w, 200, immutable, s.toJSON(c)) // A cat's ID and data never change.
 		}
 	case strings.HasPrefix(p, "/cats/") && !strings.Contains(p[len("/cats/"):], "/"):
 		if c, ok := s.findCat(w, p[len("/cats/"):]); ok {
-			redirect(w, s.imageURL(c), 301, immutable) // An image never changes, so its redirect is cached forever.
+			if size, ok := parseSize(w, r.URL.Query()); ok {
+				redirect(w, s.imageURL(c)+size.query(), 301, immutable) // An image never changes, so its redirect is cached forever.
+			}
 		}
 	default:
 		apiError(w, 404, "unknown endpoint; see the endpoint list at /")
@@ -272,7 +284,12 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file string)
 		apiError(w, 404, "no such image")
 		return
 	}
-	f, err := os.Open(filepath.Join(s.images, c.File))
+	size, ok := parseSize(w, r.URL.Query())
+	if !ok {
+		return
+	}
+	path := filepath.Join(s.images, c.File)
+	f, err := os.Open(path)
 	if err != nil {
 		s.log.Error("image listed in cats.json but unreadable", "file", c.File, "err", err)
 		apiError(w, 404, "no such image")
@@ -285,9 +302,88 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, file string)
 		return
 	}
 	cors(w.Header())
-	w.Header().Set("Content-Type", c.Type)
-	w.Header().Set("Cache-Control", immutable)
-	http.ServeContent(w, r, c.File, st.ModTime(), f)
+	w.Header().Set("Cache-Control", immutable) // the URL includes the size, so a resized copy never changes either
+	if !size.set() {
+		w.Header().Set("Content-Type", c.Type)
+		http.ServeContent(w, r, c.File, st.ModTime(), f)
+		return
+	}
+	// shortcut: resized copies aren't stored, so each size is recomputed until the CDN caches it; add a disk cache if CPU becomes a problem.
+	data, contentType, err := s.resizer.Resize(r.Context(), path, size.width(), size.height())
+	if err != nil {
+		if r.Context().Err() != nil {
+			return // the client went away
+		}
+		s.log.Error("resize failed", "file", c.File, "err", err)
+		apiError(w, 500, "internal server error")
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	http.ServeContent(w, r, c.File, st.ModTime(), bytes.NewReader(data))
+}
+
+const maxSide = 4000
+
+var validate = validator.New(validator.WithRequiredStructEnabled())
+
+// sizeParams are the optional ?width= and ?height= of an image request, in pixels.
+// Give one to keep the aspect ratio, or both for exactly that size.
+type sizeParams struct {
+	Width  *int `validate:"omitempty,min=1,max=4000"`
+	Height *int `validate:"omitempty,min=1,max=4000"`
+}
+
+// parseSize reads ?width= and ?height=, writing a 400 error when either is bad.
+func parseSize(w http.ResponseWriter, q url.Values) (sizeParams, bool) {
+	var p sizeParams
+	for _, f := range []struct {
+		name string
+		dst  **int
+	}{{"width", &p.Width}, {"height", &p.Height}} {
+		if !q.Has(f.name) {
+			continue
+		}
+		n, err := strconv.Atoi(q.Get(f.name))
+		if err != nil {
+			apiError(w, 400, fmt.Sprintf("%s must be a whole number from 1 to %d", f.name, maxSide))
+			return p, false
+		}
+		*f.dst = &n
+	}
+	var errs validator.ValidationErrors
+	if err := validate.Struct(p); errors.As(err, &errs) {
+		apiError(w, 400, fmt.Sprintf("%s must be a whole number from 1 to %d", strings.ToLower(errs[0].Field()), maxSide))
+		return p, false
+	} else if err != nil {
+		panic(err) // only a bad struct tag gets here
+	}
+	return p, true
+}
+
+func (p sizeParams) set() bool   { return p.Width != nil || p.Height != nil }
+func (p sizeParams) width() int  { return deref(p.Width) }
+func (p sizeParams) height() int { return deref(p.Height) }
+
+func deref(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
+}
+
+// query is the size as a query string ("?width=200"), or "" when no size was given.
+func (p sizeParams) query() string {
+	v := url.Values{}
+	if p.Width != nil {
+		v.Set("width", strconv.Itoa(*p.Width))
+	}
+	if p.Height != nil {
+		v.Set("height", strconv.Itoa(*p.Height))
+	}
+	if len(v) == 0 {
+		return ""
+	}
+	return "?" + v.Encode()
 }
 
 func (s *Server) securityHeaders(h http.Header) {

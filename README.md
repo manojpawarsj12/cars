@@ -14,6 +14,14 @@ A free, open collection of cat memes. Browse them on the website, or use them in
 | `GET /api/cats/{id}` | A specific cat meme as JSON |
 | `GET /api/cats?page=1&limit=24` | A page of cat memes as JSON (`limit` up to 100) |
 
+### Resize an image
+
+Add `width`, `height` or both (in pixels, 1 to 4000) to any image link: `/cats/{id}`, `/cats/random` or a `url` from the JSON.
+
+- One of them keeps the shape: `/cats/42?width=300` is 300 pixels wide.
+- Both give exactly that size, stretching if needed: `/cats/42?width=200&height=200`.
+- Resized JPEGs and PNGs keep their format; WebP comes back as PNG, and an animated GIF as its first frame.
+
 Each cat meme in JSON looks like this:
 
 ```json
@@ -49,7 +57,7 @@ The website has more examples in Python, Node.js, Go and Rust.
 - A cat meme's ID and image never change, so it's safe to save links to them.
 - `random` gives a different cat on every request.
 - Loading lots of images? Use the `url` field from the JSON. It points straight at the image CDN, which is faster and has no request limits. `/cats/{id}` and `/cats/random` are shortcuts that redirect there.
-- Errors come back as JSON, like `{ "error": "no cat with id 99999; ids run from 1 to 2283" }`, with status 400 (bad id, `page` or `limit`), 404 (no such cat or endpoint), 405 (not GET) or 500.
+- Errors come back as JSON, like `{ "error": "no cat with id 99999; ids run from 1 to 2283" }`, with status 400 (bad id, `page`, `limit`, `width` or `height`), 404 (no such cat or endpoint), 405 (not GET) or 500.
 
 ## Add your own cat memes
 
@@ -79,7 +87,7 @@ Thanks to the dataset contributor for making the collection available!
 
 ## Running it yourself
 
-You need Go 1.22 or newer.
+You need Go 1.26 or newer.
 
 ```sh
 cp .env.example .env      # adjust settings if needed; the server reads it on start
@@ -100,6 +108,7 @@ The server serves the images from `assets/` at `/images/{file}`. Put a CDN in fr
 | `cmd/cats/` | The image tool: `check`, `add` and `manifest` |
 | `internal/server/` | The API, image and page handlers |
 | `internal/catalog/` | Reading, building and checking the image list |
+| `internal/resize/` | Image resizing on a pool of worker goroutines |
 | `catmemes.go`, `cats.json` | The image list, built into the binaries |
 | `web/` | The page, as static files |
 | `assets/` | The images (not in git) |
