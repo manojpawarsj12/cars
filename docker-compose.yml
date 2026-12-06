@@ -49,12 +49,47 @@ services:
       - logs:/app/logs
     labels:
       - traefik.enable=true
-      - traefik.http.routers.cats.rule=Host(`${DOMAIN:?set DOMAIN in .env}`)
+      # Three routers, each with its own rate limit per client IP (IPv6: per /64); over it, Traefik
+      # answers 429 with Retry-After. The client IP is the last X-Forwarded-For entry, which Cloudflare
+      # sets and Traefik keeps only from Cloudflare's addresses (forwardedheaders.trustedips).
+      # The API: JSON and the /cats/ redirects.
+      - traefik.http.routers.cats-api.rule=Host(`${DOMAIN:?set DOMAIN in .env}`) && (PathPrefix(`/api/`) || PathPrefix(`/cats/`))
+      - traefik.http.routers.cats-api.priority=200
+      - traefik.http.routers.cats-api.entrypoints=websecure
+      - traefik.http.routers.cats-api.tls.certresolver=le
+      - traefik.http.routers.cats-api.service=cats
+      - traefik.http.routers.cats-api.middlewares=cats-limit-api,cats-retry
+      - traefik.http.middlewares.cats-limit-api.ratelimit.average=${RATE_LIMIT_API:-120}
+      - traefik.http.middlewares.cats-limit-api.ratelimit.period=1m
+      - traefik.http.middlewares.cats-limit-api.ratelimit.burst=${RATE_LIMIT_API_BURST:-60}
+      - traefik.http.middlewares.cats-limit-api.ratelimit.sourcecriterion.ipstrategy.depth=1
+      - traefik.http.middlewares.cats-limit-api.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
+      # Resized images cost CPU, so they get a lower limit.
+      - traefik.http.routers.cats-resize.rule=Host(`${DOMAIN}`) && PathPrefix(`/images/`) && (QueryRegexp(`width`, `.*`) || QueryRegexp(`height`, `.*`))
+      - traefik.http.routers.cats-resize.priority=300
+      - traefik.http.routers.cats-resize.entrypoints=websecure
+      - traefik.http.routers.cats-resize.tls.certresolver=le
+      - traefik.http.routers.cats-resize.service=cats
+      - traefik.http.routers.cats-resize.middlewares=cats-limit-resize,cats-retry
+      - traefik.http.middlewares.cats-limit-resize.ratelimit.average=${RATE_LIMIT_RESIZE:-30}
+      - traefik.http.middlewares.cats-limit-resize.ratelimit.period=1m
+      - traefik.http.middlewares.cats-limit-resize.ratelimit.burst=${RATE_LIMIT_RESIZE_BURST:-10}
+      - traefik.http.middlewares.cats-limit-resize.ratelimit.sourcecriterion.ipstrategy.depth=1
+      - traefik.http.middlewares.cats-limit-resize.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
+      # Everything else: the page, its files and full-size images.
+      - traefik.http.routers.cats.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.cats.priority=100
       - traefik.http.routers.cats.entrypoints=websecure
       - traefik.http.routers.cats.tls.certresolver=le
+      - traefik.http.routers.cats.service=cats
+      - traefik.http.routers.cats.middlewares=cats-limit-site,cats-retry
+      - traefik.http.middlewares.cats-limit-site.ratelimit.average=${RATE_LIMIT_SITE:-300}
+      - traefik.http.middlewares.cats-limit-site.ratelimit.period=1m
+      - traefik.http.middlewares.cats-limit-site.ratelimit.burst=${RATE_LIMIT_SITE_BURST:-100}
+      - traefik.http.middlewares.cats-limit-site.ratelimit.sourcecriterion.ipstrategy.depth=1
+      - traefik.http.middlewares.cats-limit-site.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
       # A request that hits a replica as it stops is retried on another (the API is read-only, so this is safe).
       - traefik.http.middlewares.cats-retry.retry.attempts=3
-      - traefik.http.routers.cats.middlewares=cats-retry
       - traefik.http.services.cats.loadbalancer.server.port=8080
       - traefik.http.services.cats.loadbalancer.healthcheck.path=/healthz
       - traefik.http.services.cats.loadbalancer.healthcheck.interval=10s

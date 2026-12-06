@@ -57,6 +57,7 @@ The website has more examples in Python, Node.js, Go and Rust.
 - A cat meme's ID and image never change, so it's safe to save links to them.
 - `random` gives a different cat on every request.
 - Loading lots of images? Use the `url` field from the JSON. It points straight at the image CDN, which is faster and has no request limits. `/cats/{id}` and `/cats/random` are shortcuts that redirect there.
+- Each IP address may make about 120 API requests a minute (bursts of up to 60), and 30 resized-image requests a minute. Over that you get status 429 with a `Retry-After` header saying how many seconds to wait.
 - Errors come back as JSON, like `{ "error": "no cat with id 99999; ids run from 1 to 2283" }`, with status 400 (bad id, `page`, `limit`, `width` or `height`), 404 (no such cat or endpoint), 405 (not GET) or 500.
 
 ## Add your own cat memes
