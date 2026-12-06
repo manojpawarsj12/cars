@@ -79,15 +79,15 @@ Thanks to the dataset contributor for making the collection available!
 
 ## Running it yourself
 
-You need Go 1.22 or newer and Node.js 22.12 or newer (Node only builds the page).
+You need Go 1.22 or newer.
 
 ```sh
-npm install
 cp .env.example .env      # adjust settings if needed
-npm run preview           # builds the page, then serves everything from Go on http://localhost:8080
+set -a; . ./.env; set +a
+go run .                  # http://localhost:8080, the page and the API together
 ```
 
-For working on the page, run `set -a; . ./.env; go run .` in one terminal and `npm run dev` in another: Vite serves the page on http://localhost:5173 and passes API and image requests to the Go server.
+The page is plain static files in `web/`, served as they are. Its code examples and link previews show https://cats.undefinedvoid.art; change that address in `web/` if you host it elsewhere.
 
 The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
 

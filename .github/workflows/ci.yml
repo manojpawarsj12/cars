@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  SITE_URL: https://cats.undefinedvoid.art
-
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -19,11 +16,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
 
       # Rejects submitted files that aren't real images or are too big.
       - name: Check submitted memes
@@ -31,5 +23,4 @@ jobs:
 
       - run: go vet ./...
       - run: go test ./...
-      - run: npm run build
       - run: CGO_ENABLED=0 go build -o catmemes .

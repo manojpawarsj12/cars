@@ -1,4 +1,4 @@
-// Cat memes server for a VPS: the JSON API, the image origin and the built page (Vite's dist/).
+// Cat memes server for a VPS: the JSON API, the image origin and the page (static files in web/).
 // The image list is the embedded cats.json. Images are served from IMAGES_DIR at /images/{file};
 // a CDN in front of this server caches them, and every miss is read from those local files.
 // If IMAGE_BASE_URL is set, API URLs point there (a CDN pull zone); otherwise at SITE_URL/images.
@@ -60,7 +60,7 @@ func main() {
 		log.Fatal("SITE_URL must be the site's public address, e.g. https://cats.example.com")
 	}
 	siteURL := strings.TrimSuffix(site.String(), "/")
-	s, err := newServer(catsJSON, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "dist"), env("IMAGES_DIR", "assets"))
+	s, err := newServer(catsJSON, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	s.securityHeaders(h)
 	// stale-while-revalidate: show the cached copy instantly, fetch a fresh one in the background.
 	switch {
-	case strings.HasPrefix(p, "/assets/"): // Vite puts a content hash in these names
+	case strings.HasPrefix(p, "/assets/"): // names carry a content hash: an edited file needs a new name
 		h.Set("Cache-Control", immutable)
 	case p == "/favicon.svg" || p == "/apple-touch-icon.png":
 		h.Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000")

@@ -5,6 +5,3 @@
 # The full image collection lives on the maintainer's machine and the VPS, not in git
 /assets/
 
-# Dependencies, build output
-node_modules/
-dist/
