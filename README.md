@@ -77,8 +77,6 @@ Your images must:
 
 Any file name is fine. Each meme gets a number when it's added. A maintainer checks that every file is a valid image within the size limit (you can run the same check yourself with `go run ./cmd/cats check`), reviews the memes themselves and merges.
 
-Maintainers: see [MAINTAINERS.md](MAINTAINERS.md) for publishing merged memes and deployment setup.
-
 ## Dataset source
 
 The initial collection of cat memes uses the [Cats from Memes dataset on Kaggle](https://www.kaggle.com/datasets/vekosek/cats-from-memes).
@@ -108,8 +106,6 @@ On a server with Docker, Traefik serves the site over HTTPS and spreads requests
 cp .env.example .env      # set DOMAIN and CF_DNS_API_TOKEN (a token with Zone > DNS > Edit)
 docker compose up -d --build
 ```
-
-Point the domain's A record at the server, set Cloudflare's SSL mode to "Full (strict)" and open ports 80 and 443. The images go in `assets/` next to `docker-compose.yml`. Optional settings in `.env`: `REPLICAS` (default 3), `SITE_URL`, `IMAGE_BASE_URL` and `TRAEFIK_LOG_LEVEL`. [MAINTAINERS.md](MAINTAINERS.md) covers logs and updates.
 
 ### Project layout
 
