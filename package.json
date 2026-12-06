@@ -12,11 +12,9 @@
     "add": "node scripts/cats.mjs add"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.70.0",
     "@tailwindcss/vite": "4.3.5",
     "highlight.js": "11.12.0",
     "tailwindcss": "4.3.5",
-    "vite": "8.3.8",
-    "wrangler": "4.170.0"
+    "vite": "8.3.8"
   }
 }
