@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func testServer(t *testing.T) *server {
@@ -69,28 +68,5 @@ func TestImageBaseURL(t *testing.T) {
 	s.imageBase = "https://cdn.test"
 	if w := get(s, "GET", "/cats/1"); w.Header().Get("Location") != "https://cdn.test/1.jpg" {
 		t.Errorf("got %q", w.Header().Get("Location"))
-	}
-}
-
-func TestRateLimit(t *testing.T) {
-	l := newLimiter(2, time.Minute)
-	now := time.Now()
-	if !l.allow("a", now) || !l.allow("a", now) || l.allow("a", now) || !l.allow("b", now) {
-		t.Error("limit not applied per key")
-	}
-	if !l.allow("a", now.Add(time.Minute)) {
-		t.Error("window did not reset")
-	}
-}
-
-func TestClientKey(t *testing.T) {
-	r := httptest.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "[2001:db8:1:2:3:4:5:6]:1234"
-	if k := clientKey(r, ""); k != "2001:db8:1:2::/64" {
-		t.Errorf("ipv6 got %q", k)
-	}
-	r.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1")
-	if k := clientKey(r, "X-Forwarded-For"); k != "203.0.113.9" {
-		t.Errorf("header got %q", k)
 	}
 }

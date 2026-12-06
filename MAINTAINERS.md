@@ -18,7 +18,7 @@ Before merging, look at every submitted image yourself. The automatic check only
 
 The server is one Go binary. It needs the built page (`dist/`), the images (`archive/cats_from_memes/`) and a `.env` (see `.env.example`). `cats.json` is built into the binary, so rebuild it after adding memes.
 
-One-time setup on the VPS: create a `catmemes` user and `/srv/catmemes`, put `.env` there, and install `deploy/catmemes.service` (instructions at the top of that file). Put a reverse proxy (Caddy or nginx) in front for HTTPS, then the CDN in front of that, and set `CLIENT_IP_HEADER` to the header that carries the real client IP.
+One-time setup on the VPS: create a `catmemes` user and `/srv/catmemes`, put `.env` there, and install `deploy/catmemes.service` (instructions at the top of that file). Put a reverse proxy (Caddy or nginx) in front for HTTPS, then the CDN in front of that.
 
 Each deploy, from a machine with the full image collection (`vps` is your SSH host):
 

@@ -12,9 +12,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand/v2"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
@@ -22,7 +20,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -55,8 +52,6 @@ type server struct {
 	csp       string
 	static    http.Dir
 	images    string
-	ipHeader  string // trusted header carrying the client IP (set by the CDN/proxy), or "" for the socket address
-	limiter   *limiter
 }
 
 func main() {
@@ -69,7 +64,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s.ipHeader = os.Getenv("CLIENT_IP_HEADER")
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
@@ -114,7 +108,6 @@ func newServer(data []byte, siteURL, imageBase, staticDir, imagesDir string) (*s
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		static:    http.Dir(staticDir),
 		images:    imagesDir,
-		limiter:   newLimiter(100, time.Minute),
 		// Only this site's own scripts and styles run; images may come from any https host (the CDN),
 		// and the code examples' Run button may call SITE_URL.
 		csp: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' " + siteURL +
@@ -215,12 +208,6 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 		if !s.serveStatic(w, r) {
 			s.errorPage(w, 404)
 		}
-		return
-	}
-
-	if key := clientKey(r, s.ipHeader); key != "" && !s.limiter.allow(key, time.Now()) {
-		w.Header().Set("Retry-After", "60")
-		apiError(w, 429, "too many requests: the limit is 100 a minute, try again shortly")
 		return
 	}
 
@@ -352,47 +339,4 @@ func (s *server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	}
 	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
 	return true
-}
-
-// The rate-limit key: the client IP, with one IPv6 user's whole /64 counted together.
-func clientKey(r *http.Request, header string) string {
-	raw := ""
-	if header != "" {
-		raw, _, _ = strings.Cut(r.Header.Get(header), ",") // X-Forwarded-For: client, proxy1, ...
-	} else {
-		raw, _, _ = net.SplitHostPort(r.RemoteAddr)
-	}
-	ip, err := netip.ParseAddr(strings.TrimSpace(raw))
-	if err != nil {
-		return ""
-	}
-	if ip.Is6() && !ip.Is4In6() {
-		return netip.PrefixFrom(ip, 64).Masked().String()
-	}
-	return ip.Unmap().String()
-}
-
-// Fixed-window counter: at most `limit` requests per key per window.
-// shortcut: in memory, so it is per process and resets on restart; move to Redis if you run several instances.
-type limiter struct {
-	mu     sync.Mutex
-	limit  int
-	period time.Duration
-	start  time.Time
-	counts map[string]int
-}
-
-func newLimiter(limit int, period time.Duration) *limiter {
-	return &limiter{limit: limit, period: period, counts: map[string]int{}}
-}
-
-func (l *limiter) allow(key string, now time.Time) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if now.Sub(l.start) >= l.period {
-		l.start = now
-		clear(l.counts) // also keeps memory bounded to one window's clients
-	}
-	l.counts[key]++
-	return l.counts[key] <= l.limit
 }

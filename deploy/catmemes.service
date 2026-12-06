@@ -7,7 +7,7 @@ After=network.target
 [Service]
 User=catmemes
 WorkingDirectory=/srv/catmemes
-# SITE_URL, IMAGE_BASE_URL, CLIENT_IP_HEADER, ADDR: see .env.example
+# SITE_URL, IMAGE_BASE_URL, ADDR: see .env.example
 EnvironmentFile=/srv/catmemes/.env
 ExecStart=/srv/catmemes/catmemes
 Restart=on-failure
