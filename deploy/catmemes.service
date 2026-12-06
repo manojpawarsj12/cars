@@ -1,0 +1,20 @@
+# systemd unit for the cat memes server. Install:
+#   sudo cp deploy/catmemes.service /etc/systemd/system/ && sudo systemctl enable --now catmemes
+[Unit]
+Description=Cat memes API
+After=network.target
+
+[Service]
+User=catmemes
+WorkingDirectory=/srv/catmemes
+# SITE_URL, IMAGE_BASE_URL, CLIENT_IP_HEADER, ADDR: see .env.example
+EnvironmentFile=/srv/catmemes/.env
+ExecStart=/srv/catmemes/catmemes
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

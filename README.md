@@ -79,14 +79,17 @@ Thanks to the dataset contributor for making the collection available!
 
 ## Running it yourself
 
-You need Node.js 22.12 or newer.
+You need Go 1.22 or newer and Node.js 22.12 or newer (Node only builds the page).
 
 ```sh
 npm install
 cp .env.example .env      # adjust settings if needed
-npm run dev               # http://localhost:5173, the page and the API together
-npm run preview           # production build, served locally
+npm run preview           # builds the page, then serves everything from Go on http://localhost:8080
 ```
+
+For working on the page, run `set -a; . ./.env; go run .` in one terminal and `npm run dev` in another: Vite serves the page on http://localhost:5173 and passes API and image requests to the Go server.
+
+The server serves the images from `archive/cats_from_memes/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
 
 ## License
 

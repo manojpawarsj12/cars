@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
     site = new URL(SITE_URL);
     if (!["https:", "http:"].includes(site.protocol)) throw new Error();
   } catch {
-    throw new Error("SITE_URL must be the site's public address, e.g. https://catmemes.example.workers.dev (see .env.example)");
+    throw new Error("SITE_URL must be the site's public address, e.g. https://cats.example.com (see .env.example)");
   }
   const siteURL = site.href.replace(/\/$/, "");
 

@@ -1,11 +1,10 @@
 # Local settings
 .env
-.dev.vars
+/catmemes
 
-# The full image collection lives on the maintainer's machine and the CDN, not in git
+# The full image collection lives on the maintainer's machine and the VPS, not in git
 archive/**
 
-# Dependencies, build output, Wrangler local state
+# Dependencies, build output
 node_modules/
 dist/
-.wrangler/

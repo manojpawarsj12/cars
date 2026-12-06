@@ -7,23 +7,28 @@ Merging a pull request doesn't publish its memes: the images wait in `submission
 ```sh
 npm run add               # numbers the new images, moves them into the collection, updates cats.json
 git commit -am "Add new cat memes"
-npm run deploy:images     # uploads the images (stops if your collection doesn't match the committed cats.json)
-git push                  # CI checks and deploys the updated API
+git push
 ```
 
-Upload the images before pushing, so the API never lists cats the CDN doesn't have yet.
+Then deploy (below). Copy the images before restarting the server, so the API never lists cats the VPS doesn't have yet.
 
 Before merging, look at every submitted image yourself. The automatic check only confirms each file is a real image under 5 MB, not that it's a cat meme or safe for work.
 
-## Deploying
+## Deploying to the VPS
 
-Every push to `main` is checked and deployed to Cloudflare Workers by CI (`.github/workflows/ci.yml`). Pull requests are checked but never deployed.
+The server is one Go binary. It needs the built page (`dist/`), the images (`archive/cats_from_memes/`) and a `.env` (see `.env.example`). `cats.json` is built into the binary, so rebuild it after adding memes.
 
-CI needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+One-time setup on the VPS: create a `catmemes` user and `/srv/catmemes`, put `.env` there, and install `deploy/catmemes.service` (instructions at the top of that file). Put a reverse proxy (Caddy or nginx) in front for HTTPS, then the CDN in front of that, and set `CLIENT_IP_HEADER` to the header that carries the real client IP.
 
-| Secret | Where to get it |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard → My Profile → API Tokens → Create Token, using the **Edit Cloudflare Workers** template |
-| `CLOUDFLARE_ACCOUNT_ID` | `npx wrangler whoami`, or the Cloudflare dashboard sidebar |
+Each deploy, from a machine with the full image collection (`vps` is your SSH host):
 
-Images are not deployed by CI, because the full collection isn't in git. Use `npm run deploy:images` from a machine that has it.
+```sh
+npm run build
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o catmemes .
+rsync -a --delete dist/ vps:/srv/catmemes/dist/
+rsync -a archive/cats_from_memes/ vps:/srv/catmemes/archive/cats_from_memes/
+rsync -a catmemes vps:/srv/catmemes/catmemes
+ssh vps sudo systemctl restart catmemes
+```
+
+CI checks every push and pull request (Go tests, the submission check and both builds) but doesn't deploy.

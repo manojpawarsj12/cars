@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,29 +27,9 @@ jobs:
 
       # Rejects submitted files that aren't real images or are too big.
       - name: Check submitted memes
-        run: npm run check
+        run: go run ./cmd/cats check
 
+      - run: go vet ./...
+      - run: go test ./...
       - run: npm run build
-
-  # Publishes the API and page to Cloudflare after the checks pass on main. Images are not deployed
-  # here: the full collection isn't in git (maintainers run `npm run deploy:images` locally).
-  deploy:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Deploy to Cloudflare Workers
-        run: npx wrangler deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - run: CGO_ENABLED=0 go build -o catmemes .
