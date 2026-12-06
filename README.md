@@ -75,7 +75,7 @@ Your images must:
 - be safe for work, with nothing hateful or offensive
 - be something you have the right to share
 
-Any file name is fine. Each meme gets a number when it's added. An automatic check runs on your pull request and lists any file that isn't a valid image or is too big. A maintainer then reviews the memes themselves and merges.
+Any file name is fine. Each meme gets a number when it's added. A maintainer checks that every file is a valid image within the size limit (you can run the same check yourself with `go run ./cmd/cats check`), reviews the memes themselves and merges.
 
 Maintainers: see [MAINTAINERS.md](MAINTAINERS.md) for publishing merged memes and deployment setup.
 
@@ -100,6 +100,17 @@ The page is plain static files in `web/`, served as they are, with no build step
 
 The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`.
 
+### Deploying with Docker
+
+On a server with Docker, Traefik serves the site over HTTPS and spreads requests over several copies of the server. The setup expects the domain's DNS on Cloudflare: Traefik gets a Let's Encrypt certificate through the Cloudflare API, which works with Cloudflare's proxy turned on.
+
+```sh
+cp .env.example .env      # set DOMAIN and CF_DNS_API_TOKEN (a token with Zone > DNS > Edit)
+docker compose up -d --build
+```
+
+Point the domain's A record at the server, set Cloudflare's SSL mode to "Full (strict)" and open ports 80 and 443. The images go in `assets/` next to `docker-compose.yml`. Optional settings in `.env`: `REPLICAS` (default 3), `SITE_URL`, `IMAGE_BASE_URL` and `TRAEFIK_LOG_LEVEL`. [MAINTAINERS.md](MAINTAINERS.md) covers logs and updates.
+
 ### Project layout
 
 | Path | What it is |
@@ -112,7 +123,7 @@ The server serves the images from `assets/` at `/images/{file}`. Put a CDN in fr
 | `catmemes.go`, `cats.json` | The image list, built into the binaries |
 | `web/` | The page, as static files |
 | `assets/` | The images (not in git) |
-| `Dockerfile`, `docker-compose.yml` | The server image, and Traefik in front for HTTPS and load balancing |
+| `Dockerfile`, `docker-compose.yml` | The server image, and Traefik in front for HTTPS (via Cloudflare DNS) and load balancing |
 
 ## License
 
