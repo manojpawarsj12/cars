@@ -112,7 +112,7 @@ The server serves the images from `assets/` at `/images/{file}`. Put a CDN in fr
 | `catmemes.go`, `cats.json` | The image list, built into the binaries |
 | `web/` | The page, as static files |
 | `assets/` | The images (not in git) |
-| `deploy/` | The systemd unit for the VPS |
+| `Dockerfile`, `docker-compose.yml` | The server image, and Traefik in front for HTTPS and load balancing |
 
 ## License
 

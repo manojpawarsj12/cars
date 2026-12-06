@@ -1,0 +1,55 @@
+# Production on the VPS: Traefik terminates HTTPS for cats.undefinedvoid.art (Let's Encrypt)
+# and load-balances across the app replicas, skipping any that fail /healthz.
+#   docker compose up -d --build
+# Needs: DNS for the domain pointing at this VPS, ports 80 and 443 open, and the images in ./assets.
+services:
+  traefik:
+    image: traefik:v3.5
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.httpchallenge=true
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --accesslog=false
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+  app:
+    build: .
+    image: catmemes:latest
+    restart: unless-stopped
+    deploy:
+      replicas: 3
+    environment:
+      SITE_URL: https://cats.undefinedvoid.art
+      IMAGE_BASE_URL: ""
+      # $$ reaches the container as $, where each replica's own hostname fills it in.
+      LOG_FILE: /app/logs/server-$$HOSTNAME.log
+    volumes:
+      - ./assets:/app/assets:ro
+      - logs:/app/logs
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.cats.rule=Host(`cats.undefinedvoid.art`)
+      - traefik.http.routers.cats.entrypoints=websecure
+      - traefik.http.routers.cats.tls.certresolver=le
+      # A request that hits a replica as it stops is retried on another (the API is read-only, so this is safe).
+      - traefik.http.middlewares.cats-retry.retry.attempts=3
+      - traefik.http.routers.cats.middlewares=cats-retry
+      - traefik.http.services.cats.loadbalancer.server.port=8080
+      - traefik.http.services.cats.loadbalancer.healthcheck.path=/healthz
+      - traefik.http.services.cats.loadbalancer.healthcheck.interval=10s
+
+volumes:
+  letsencrypt:
+  logs:

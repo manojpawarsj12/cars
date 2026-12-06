@@ -39,7 +39,8 @@ func main() {
 		log.Fatal(err)
 	}
 	// 4xx/5xx responses and resize requests go to LOG_FILE as JSON lines, rotated at 50 MB with 5 old files kept.
-	requestLog := &lumberjack.Logger{Filename: env("LOG_FILE", "logs/server.log"), MaxSize: 50, MaxBackups: 5, Compress: true}
+	// LOG_FILE may name environment variables, e.g. logs/server-$HOSTNAME.log, so each container keeps its own file.
+	requestLog := &lumberjack.Logger{Filename: os.ExpandEnv(env("LOG_FILE", "logs/server.log")), MaxSize: 50, MaxBackups: 5, Compress: true}
 	defer requestLog.Close()
 	logger := slog.New(slog.NewJSONHandler(requestLog, nil))
 	s := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"), logger)
