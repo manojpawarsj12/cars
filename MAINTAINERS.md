@@ -35,6 +35,6 @@ Copy the images before rebuilding, so the API never lists cats the VPS doesn't h
 
 Logs: the image has no shell, so read the `logs` volume from a throwaway container: `docker run --rm -v catmemes_logs:/logs alpine sh -c 'cat /logs/*.log'` (the volume name is the project folder's name plus `_logs`).
 
-**Behind a CDN** (e.g. Cloudflare proxying the domain): Let's Encrypt checks the domain over plain HTTP on port 80, so the CDN must pass `/.well-known/acme-challenge/` through without redirecting it to HTTPS. On Cloudflare, use SSL mode "Full (strict)" and turn off "Always Use HTTPS" until the first certificate is issued. Image responses are marked cacheable forever, so the CDN serves repeat requests and only misses reach the VPS.
+**Behind Cloudflare** (proxied, orange cloud): Traefik gets the certificate with Let's Encrypt's DNS challenge, adding a TXT record through the Cloudflare API, so it works with the proxy on. Put a token with Zone > DNS > Edit for the domain in `.env` as `CF_DNS_API_TOKEN`, and use SSL mode "Full (strict)". Image responses are marked cacheable forever, so Cloudflare serves repeat requests and only misses reach the VPS. Nothing else on the host may hold ports 80 and 443: a k3s install, for example, puts its own Traefik there.
 
-CI checks every push and pull request (Go tests, the submission check and the build) but doesn't deploy.
+There is no CI. Before merging, run `go vet ./...`, `go test ./...` and `go run ./cmd/cats check` for new submissions.

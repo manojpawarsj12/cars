@@ -1,10 +1,12 @@
-# Production on the VPS: Traefik terminates HTTPS for cats.undefinedvoid.art (Let's Encrypt)
+# Production on the VPS: Traefik terminates HTTPS for $DOMAIN (Let's Encrypt)
 # and load-balances across the app replicas, skipping any that fail /healthz.
 #   docker compose up -d --build
-# Needs: DNS for the domain pointing at this VPS, ports 80 and 443 open, and the images in ./assets.
+# Settings come from .env next to this file (see .env.example): DOMAIN and CF_DNS_API_TOKEN
+# are required. Needs: a Cloudflare A record for DOMAIN pointing at this VPS, ports 80 and 443
+# open, and the images in ./assets.
 services:
   traefik:
-    image: traefik:v3.5
+    image: traefik:v3.6
     restart: unless-stopped
     command:
       - --providers.docker=true
@@ -13,10 +15,17 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
-      - --certificatesresolvers.le.acme.httpchallenge=true
-      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      # DNS challenge through Cloudflare's API: works with the orange-cloud proxy on.
+      - --certificatesresolvers.le.acme.dnschallenge=true
+      - --certificatesresolvers.le.acme.dnschallenge.provider=cloudflare
+      - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --accesslog=false
+      - --log.level=${TRAEFIK_LOG_LEVEL:-INFO}
+      # Trust X-Forwarded-For only from Cloudflare, so logs show the real client IP.
+      - --entrypoints.websecure.forwardedheaders.trustedips=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+    environment:
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?set CF_DNS_API_TOKEN in .env}
     ports:
       - "80:80"
       - "443:443"
@@ -29,10 +38,10 @@ services:
     image: catmemes:latest
     restart: unless-stopped
     deploy:
-      replicas: 3
+      replicas: ${REPLICAS:-3}
     environment:
-      SITE_URL: https://cats.undefinedvoid.art
-      IMAGE_BASE_URL: ""
+      SITE_URL: ${SITE_URL:-https://${DOMAIN}}
+      IMAGE_BASE_URL: ${IMAGE_BASE_URL:-}
       # $$ reaches the container as $, where each replica's own hostname fills it in.
       LOG_FILE: /app/logs/server-$$HOSTNAME.log
     volumes:
@@ -40,7 +49,7 @@ services:
       - logs:/app/logs
     labels:
       - traefik.enable=true
-      - traefik.http.routers.cats.rule=Host(`cats.undefinedvoid.art`)
+      - traefik.http.routers.cats.rule=Host(`${DOMAIN:?set DOMAIN in .env}`)
       - traefik.http.routers.cats.entrypoints=websecure
       - traefik.http.routers.cats.tls.certresolver=le
       # A request that hits a replica as it stops is retried on another (the API is read-only, so this is safe).
