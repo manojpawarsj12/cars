@@ -2,7 +2,7 @@
 
 A free, open collection of cat memes. Browse them on the website, or use them in your own apps through a simple API. No sign-up or API key needed.
 
-**Try it now: [catmemes.manojpawarsj-mp11.workers.dev](https://catmemes.manojpawarsj-mp11.workers.dev/)**, or get a [random cat meme](https://catmemes.manojpawarsj-mp11.workers.dev/cats/random).
+**Try it now: [cats.undefinedvoid.art](https://cats.undefinedvoid.art/)**, or get a [random cat meme](https://cats.undefinedvoid.art/cats/random).
 
 ## Using the API
 
@@ -25,20 +25,20 @@ Each cat meme in JSON looks like this:
 Image links work anywhere an image does:
 
 ```html
-<img src="https://catmemes.manojpawarsj-mp11.workers.dev/cats/random" alt="A random cat meme">
+<img src="https://cats.undefinedvoid.art/cats/random" alt="A random cat meme">
 ```
 
 ### Fetch from code
 
 ```js
-const res = await fetch("https://catmemes.manojpawarsj-mp11.workers.dev/api/cats/random");
+const res = await fetch("https://cats.undefinedvoid.art/api/cats/random");
 const cat = await res.json();
 console.log(cat.url);
 ```
 
 ```sh
-curl https://catmemes.manojpawarsj-mp11.workers.dev/api/cats/random
-curl -L -o cat.jpg https://catmemes.manojpawarsj-mp11.workers.dev/cats/random
+curl https://cats.undefinedvoid.art/api/cats/random
+curl -L -o cat.jpg https://cats.undefinedvoid.art/cats/random
 ```
 
 The website has more examples in Python, Node.js, Go and Rust.

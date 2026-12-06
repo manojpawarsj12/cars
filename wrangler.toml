@@ -4,6 +4,10 @@ compatibility_date = "2026-11-01"
 # The page (index.html, public/) is built by Vite and served as static assets, free and uncounted;
 # the Cloudflare Vite plugin wires that up. Build with `npm run build`; CI deploys on every push to main.
 
+# Serve on the custom domain; Cloudflare creates its DNS record and certificate on deploy.
+# The workers.dev address keeps working too.
+routes = [{ pattern = "cats.undefinedvoid.art", custom_domain = true }]
+
 [vars]
 # Where the images live. Override locally in .env.
 IMAGE_BASE_URL = "https://catmemes-cdn.pages.dev"
