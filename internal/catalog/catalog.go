@@ -1,4 +1,4 @@
-// Package catalog reads and builds the cat image list (cats.json) and validates submitted images.
+// Package catalog reads and builds cats.json and validates submitted images.
 package catalog
 
 import (
@@ -13,7 +13,6 @@ import (
 	"strings"
 )
 
-// Parse reads cats.json.
 func Parse(data []byte) ([]Cat, error) {
 	var cats []Cat
 	if err := json.Unmarshal(data, &cats); err != nil {
@@ -26,7 +25,7 @@ const maxBytes = 5 * 1024 * 1024
 
 var types = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}
 
-// The first bytes each type must start with, so a renamed non-image is rejected.
+// Magic bytes, so a renamed non-image is rejected.
 var magic = map[string]func([]byte) bool{
 	"image/jpeg": func(b []byte) bool { return bytes.HasPrefix(b, []byte{0xff, 0xd8, 0xff}) },
 	"image/png":  func(b []byte) bool { return bytes.HasPrefix(b, []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}) },
@@ -34,7 +33,7 @@ var magic = map[string]func([]byte) bool{
 	"image/webp": func(b []byte) bool { return len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP" },
 }
 
-// Cat is one image in cats.json. Its ID is its 1-based position in the list.
+// Cat is one image; its ID is its 1-based position in cats.json.
 type Cat struct {
 	ID   int    `json:"id"`
 	File string `json:"file"`
@@ -44,7 +43,6 @@ type Cat struct {
 
 var digits = regexp.MustCompile(`\d+`)
 
-// Num is the first number in a file name, or 0.
 func Num(name string) int {
 	n, err := strconv.Atoi(digits.FindString(name))
 	if err != nil {
@@ -55,7 +53,7 @@ func Num(name string) int {
 
 func typeOf(name string) string { return types[strings.ToLower(filepath.Ext(name))] }
 
-// Manifest lists the images in dir as cats.json does. IDs are 1..N in file-name order, so they stay stable while files are only added at the end.
+// Manifest lists dir's images in file-name order, so IDs stay stable as files are appended.
 func Manifest(dir string) ([]Cat, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -84,7 +82,7 @@ func Manifest(dir string) ([]Cat, error) {
 	return cats, nil
 }
 
-// Check returns the problems with the submitted files in dir; empty means every file is a valid image.
+// Check returns problems with the files in dir; empty means all are valid.
 func Check(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

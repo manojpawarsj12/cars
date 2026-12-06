@@ -1,4 +1,3 @@
-# Only the Go source and web/ go into the image; the images are mounted at run time.
 .git
 .github
 .env

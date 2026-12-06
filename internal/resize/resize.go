@@ -1,5 +1,4 @@
-// Package resize scales images on a fixed pool of worker goroutines, so a burst of resize
-// requests queues up instead of using every CPU and all memory at once.
+// Package resize scales images on a fixed worker pool, so bursts queue instead of exhausting CPU and memory.
 package resize
 
 import (
@@ -9,10 +8,9 @@ import (
 	"strings"
 
 	"github.com/disintegration/imaging"
-	_ "golang.org/x/image/webp" // lets imaging decode .webp files
+	_ "golang.org/x/image/webp" // WebP decoding
 )
 
-// Pool runs resize jobs on a fixed number of goroutines.
 type Pool struct {
 	jobs chan job
 }
@@ -29,7 +27,6 @@ type result struct {
 	err         error
 }
 
-// NewPool starts `workers` goroutines that run resize jobs until the program exits.
 func NewPool(workers int) *Pool {
 	p := &Pool{jobs: make(chan job)}
 	for range workers {
@@ -43,11 +40,9 @@ func NewPool(workers int) *Pool {
 	return p
 }
 
-// Resize scales the image file at path. A width or height of 0 keeps the aspect ratio;
-// both set gives exactly that size. It waits for a free worker, and gives up when ctx ends
-// (the client went away). It returns the encoded image and its content type.
+// Resize scales the image at path; a 0 width or height keeps the aspect ratio.
 func (p *Pool) Resize(ctx context.Context, path string, width, height int) ([]byte, string, error) {
-	j := job{path: path, width: width, height: height, out: make(chan result, 1)} // buffered: a worker never blocks on an abandoned job
+	j := job{path: path, width: width, height: height, out: make(chan result, 1)} // buffered so workers never block on abandoned jobs
 	select {
 	case p.jobs <- j:
 	case <-ctx.Done():
@@ -68,7 +63,7 @@ func resizeFile(path string, width, height int) ([]byte, string, error) {
 	}
 	img = imaging.Resize(img, width, height, imaging.Lanczos)
 
-	// Keep the source format; imaging can't write WebP, so those become PNG. GIFs keep only their first frame.
+	// imaging can't write WebP, so it becomes PNG; GIFs keep the first frame.
 	format, contentType := imaging.PNG, "image/png"
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".jpg", ".jpeg":

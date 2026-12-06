@@ -1,5 +1,4 @@
-// Command server runs the cat memes site on a VPS. Settings come from the environment;
-// see .env.example.
+// Command server runs the site. Settings come from the environment; see .env.example.
 package main
 
 import (
@@ -25,7 +24,6 @@ import (
 )
 
 func main() {
-	// .env is optional; variables already in the environment (e.g. from systemd) win over it.
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatal(err)
 	}
@@ -38,8 +36,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// 4xx/5xx responses and resize requests go to LOG_FILE as JSON lines, rotated at 50 MB with 5 old files kept.
-	// LOG_FILE may name environment variables, e.g. logs/server-$HOSTNAME.log, so each container keeps its own file.
+	// LOG_FILE may contain env vars, e.g. server-$HOSTNAME.log, one file per container.
 	requestLog := &lumberjack.Logger{Filename: os.ExpandEnv(env("LOG_FILE", "logs/server.log")), MaxSize: 50, MaxBackups: 5, Compress: true}
 	defer requestLog.Close()
 	logger := slog.New(slog.NewJSONHandler(requestLog, nil))

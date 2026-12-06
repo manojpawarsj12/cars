@@ -1,10 +1,4 @@
-// Image dataset tools.
-//
-//	go run ./cmd/cats check [dir]   validate images waiting in submissions/
-//	go run ./cmd/cats add [dir]     move them into the dataset and rebuild cats.json
-//	go run ./cmd/cats manifest      rebuild cats.json from the dataset
-//
-// The dataset folder is CATS_DIR (default assets).
+// Image dataset tools: check [dir], add [dir], manifest. The dataset folder is CATS_DIR (default assets).
 package main
 
 import (
@@ -60,7 +54,7 @@ func run(args []string, catsDir string) error {
 		var files []string
 		for _, e := range entries {
 			if e.Name() != ".gitkeep" {
-				files = append(files, e.Name()) // ReadDir returns names sorted
+				files = append(files, e.Name())
 			}
 		}
 		fmt.Printf("%d submission(s) OK\n", len(files))

@@ -13,7 +13,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-<!-- Link previews (Open Graph: Facebook, LinkedIn, WhatsApp, Slack, Discord; Twitter/X) -->
+<!-- Link previews -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cat Memes API">
 <meta property="og:title" content="Cat Memes API – free random cat meme images and JSON">
@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://cats.undefinedvoid.art/images/222.jpg">
 <meta name="twitter:image:alt" content="A calico cat looking at the camera">
 
-<!-- Structured data for search engines -->
+<!-- Structured data -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -46,7 +46,6 @@
   <link rel="stylesheet" crossorigin href="/assets/styles-B_NxJhKy.css">
 </head>
 <body>
-<!-- Gutters: 16px on phones growing to 40px, clear of notches and rounded screen corners. -->
 <main class="mx-auto max-w-7xl pt-[clamp(20px,4vw,48px)] pb-16 pl-[max(clamp(16px,4vw,40px),env(safe-area-inset-left))] pr-[max(clamp(16px,4vw,40px),env(safe-area-inset-right))]">
   <header class="mb-6 flex flex-wrap items-center justify-end gap-3 text-sm">
     <a class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 font-semibold text-ink no-underline hover:border-accent pointer-coarse:min-h-11" href="https://github.com/manojpawarsj12/cars" rel="noopener"><svg class="size-[18px] shrink-0 fill-current" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a>
@@ -55,7 +54,6 @@
     <div>
       <h1 class="mb-2 text-[clamp(28px,5vw,44px)] leading-[1.1] font-bold tracking-[-0.02em]">Cat memes, as an API</h1>
       <p class="mb-6 max-w-[60ch] text-muted"><span id="total">Lots of</span> cat memes. Browse them below, or pull them into your own code. Images can be used directly in an <code>&lt;img&gt;</code> tag. No key needed.</p>
-      <!-- On phones each endpoint stacks above its description instead of overflowing. -->
       <table class="w-full border-collapse text-sm [&_a]:text-accent [&_code]:text-accent [&_td]:border-t [&_td]:border-line [&_td]:px-1.5 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:whitespace-nowrap max-[520px]:[&_tr]:block max-[520px]:[&_tr]:border-t max-[520px]:[&_tr]:border-line max-[520px]:[&_tr]:py-2 max-[520px]:[&_td]:block max-[520px]:[&_td]:border-0 max-[520px]:[&_td]:px-0 max-[520px]:[&_td]:py-0.5 max-[520px]:[&_td:first-child]:whitespace-normal">
         <tr><td><code>GET /cats/random</code></td><td>A random image (redirects to the image file)</td></tr>
         <tr><td><code>GET /cats/{id}</code></td><td>The image itself, e.g. <a href="/cats/1">/cats/1</a></td></tr>
@@ -75,7 +73,6 @@
   </section>
 
   <h2 class="mt-12 mb-3 text-[22px] font-bold">Try it in your language</h2>
-  <!-- One row of tabs that scrolls sideways on narrow screens instead of wrapping. -->
   <div id="tabs" role="tablist" class="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"></div>
   <div class="rounded-lg rounded-tl-none bg-code text-code-ink">
     <div class="flex justify-end gap-1.5 px-2 pt-2">
@@ -90,7 +87,6 @@
   </div>
 
   <h2 class="mt-12 mb-3 text-[22px] font-bold">All cats</h2>
-  <!-- At least 2 columns on the smallest phones, more as the screen grows. -->
   <div id="grid" class="grid grid-cols-[repeat(auto-fill,minmax(min(170px,calc(50%-6px)),1fr))] gap-[clamp(6px,1.2vw,12px)]"></div>
   <div id="sentinel" class="h-px"></div>
   <div id="status" class="p-4 text-center text-sm text-muted">Loading…</div>

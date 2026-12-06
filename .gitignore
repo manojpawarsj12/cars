@@ -2,9 +2,7 @@
 .env
 /catmemes
 
-# The full image collection lives on the maintainer's machine and the VPS, not in git
+# Images live on the server, not in git
 /assets/
 
-
-# Error logs
 /logs/
