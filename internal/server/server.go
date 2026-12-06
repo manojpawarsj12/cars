@@ -27,6 +27,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-playground/validator/v10"
+	"github.com/unrolled/secure"
 )
 
 type catOut struct {
@@ -45,7 +46,7 @@ type Server struct {
 	cats      []catalog.Cat
 	byFile    map[string]catalog.Cat
 	imageBase string // no trailing slash
-	csp       string
+	csp       string // Content-Security-Policy for every response
 	static    http.Dir
 	images    string
 	log       *slog.Logger // gets one line per 4xx/5xx response
@@ -85,10 +86,9 @@ func (s *Server) toJSON(c catalog.Cat) catOut {
 	return catOut{ID: c.ID, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
-// Public, read-only API: any site may call it. nosniff stops browsers guessing other content types.
+// Public, read-only API: any site may call it.
 func cors(h http.Header) {
 	h.Set("Access-Control-Allow-Origin", "*")
-	h.Set("X-Content-Type-Options", "nosniff")
 }
 
 func writeJSON(w http.ResponseWriter, status int, cacheControl string, data any) {
@@ -125,7 +125,6 @@ func (s *Server) errorPage(w http.ResponseWriter, status int) {
 		}
 		return
 	}
-	s.securityHeaders(w.Header())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	w.Write(page)
@@ -137,7 +136,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.Se
 
 func (s *Server) routes() chi.Router {
 	r := chi.NewRouter()
-	r.Use(s.logErrors, onlyGetHead, middleware.GetHead) // GetHead answers HEAD with the GET handler
+	// Security headers on every response. nosniff stops browsers guessing other content types.
+	headers := secure.New(secure.Options{
+		ContentSecurityPolicy:   s.csp,
+		ContentTypeNosniff:      true,
+		FrameDeny:               true,
+		ReferrerPolicy:          "strict-origin-when-cross-origin",
+		PermissionsPolicy:       "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+		CrossOriginOpenerPolicy: "same-origin",
+		STSSeconds:              31536000,
+		STSIncludeSubdomains:    true,
+		ForceSTSHeader:          true, // HTTPS ends at the proxy in front, so this server only sees plain HTTP
+	})
+	r.Use(s.logRequests, headers.Handler, onlyGetHead, middleware.GetHead) // GetHead answers HEAD with the GET handler
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write([]byte("ok"))
@@ -187,8 +198,9 @@ func onlyGetHead(next http.Handler) http.Handler {
 	})
 }
 
-// logErrors turns a panic into a 500 response, and logs every 4xx and 5xx response.
-func (s *Server) logErrors(next http.Handler) http.Handler {
+// logRequests turns a panic into a 500 response, and logs every 4xx and 5xx response
+// and every request that asks for a resized image (?width= or ?height=).
+func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		w := middleware.NewWrapResponseWriter(rw, r.ProtoMajor)
@@ -201,7 +213,9 @@ func (s *Server) logErrors(next http.Handler) http.Handler {
 					s.errorPage(w, 500)
 				}
 			}
-			if w.Status() < 400 {
+			q := r.URL.Query()
+			resized := q.Has("width") || q.Has("height")
+			if w.Status() < 400 && !resized {
 				return
 			}
 			attrs := []any{
@@ -217,10 +231,13 @@ func (s *Server) logErrors(next http.Handler) http.Handler {
 			if panicked != nil {
 				attrs = append(attrs, "panic", fmt.Sprint(panicked), "stack", string(debug.Stack()))
 			}
-			if w.Status() >= 500 {
+			switch {
+			case w.Status() >= 500:
 				s.log.Error("server error", attrs...)
-			} else {
+			case w.Status() >= 400:
 				s.log.Warn("client error", attrs...)
+			default:
+				s.log.Info("resize request", append(attrs, "width", q.Get("width"), "height", q.Get("height"))...)
 			}
 		}()
 		next.ServeHTTP(w, r)
@@ -385,15 +402,6 @@ func (p sizeParams) query() string {
 	return "?" + v.Encode()
 }
 
-func (s *Server) securityHeaders(h http.Header) {
-	h.Set("Content-Security-Policy", s.csp)
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
-	h.Set("Cross-Origin-Opener-Policy", "same-origin")
-	h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-}
-
 // Serves a file from the built site; false if there is no such file (directories are never listed).
 func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 	p := r.URL.Path
@@ -410,7 +418,6 @@ func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	h := w.Header()
-	s.securityHeaders(h)
 	// stale-while-revalidate: show the cached copy instantly, fetch a fresh one in the background.
 	switch {
 	case strings.HasPrefix(p, "/assets/"): // names carry a content hash: an edited file needs a new name

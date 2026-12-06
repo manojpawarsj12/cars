@@ -38,10 +38,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// 4xx/5xx responses go to LOG_FILE as JSON lines, rotated at 50 MB with 5 old files kept.
-	errorLog := &lumberjack.Logger{Filename: env("LOG_FILE", "logs/errors.log"), MaxSize: 50, MaxBackups: 5, Compress: true}
-	defer errorLog.Close()
-	logger := slog.New(slog.NewJSONHandler(errorLog, nil))
+	// 4xx/5xx responses and resize requests go to LOG_FILE as JSON lines, rotated at 50 MB with 5 old files kept.
+	requestLog := &lumberjack.Logger{Filename: env("LOG_FILE", "logs/server.log"), MaxSize: 50, MaxBackups: 5, Compress: true}
+	defer requestLog.Close()
+	logger := slog.New(slog.NewJSONHandler(requestLog, nil))
 	s := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"), logger)
 
 	srv := &http.Server{
@@ -60,7 +60,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(shutdown)
 	}()
-	log.Printf("serving %d cats on %s, logging errors to %s", len(cats), srv.Addr, errorLog.Filename)
+	log.Printf("serving %d cats on %s, logging to %s", len(cats), srv.Addr, requestLog.Filename)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

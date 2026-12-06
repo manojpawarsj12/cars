@@ -94,7 +94,7 @@ cp .env.example .env      # adjust settings if needed; the server reads it on st
 go run ./cmd/server       # http://localhost:8080, the page and the API together
 ```
 
-Every 4xx and 5xx response is logged as one JSON line to `logs/errors.log` (set `LOG_FILE` to change it). The file rotates at 50 MB and the last 5 are kept.
+Every 4xx and 5xx response, and every resize request, is logged as one JSON line to `logs/server.log` (set `LOG_FILE` to change it). The file rotates at 50 MB and the last 5 are kept.
 
 The page is plain static files in `web/`, served as they are. Its code examples and link previews show https://cats.undefinedvoid.art; change that address in `web/` if you host it elsewhere.
 
