@@ -87,8 +87,8 @@ services:
       - traefik.http.middlewares.cats-limit-api.ratelimit.burst=${RATE_LIMIT_API_BURST:-60}
       - traefik.http.middlewares.cats-limit-api.ratelimit.sourcecriterion.ipstrategy.depth=1
       - traefik.http.middlewares.cats-limit-api.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
-      # Resized images (CPU heavy)
-      - traefik.http.routers.cats-resize.rule=Host(`${DOMAIN}`) && PathPrefix(`/images/`) && (QueryRegexp(`width`, `.*`) || QueryRegexp(`height`, `.*`))
+      # Resized images in custom sizes (CPU heavy). The page's own sizes (web/app.js) are cached, so they count as site traffic.
+      - traefik.http.routers.cats-resize.rule=Host(`${DOMAIN}`) && PathPrefix(`/images/`) && (QueryRegexp(`width`, `.*`) || QueryRegexp(`height`, `.*`)) && !(QueryRegexp(`width`, `^(400|900)$`) && !QueryRegexp(`height`, `.*`))
       - traefik.http.routers.cats-resize.priority=300
       - traefik.http.routers.cats-resize.entrypoints=websecure
       - traefik.http.routers.cats-resize.tls.certresolver=le
@@ -108,7 +108,7 @@ services:
       - traefik.http.routers.cats.middlewares=cats-limit-site,cats-retry
       - traefik.http.middlewares.cats-limit-site.ratelimit.average=${RATE_LIMIT_SITE:-300}
       - traefik.http.middlewares.cats-limit-site.ratelimit.period=1m
-      - traefik.http.middlewares.cats-limit-site.ratelimit.burst=${RATE_LIMIT_SITE_BURST:-100}
+      - traefik.http.middlewares.cats-limit-site.ratelimit.burst=${RATE_LIMIT_SITE_BURST:-200}
       - traefik.http.middlewares.cats-limit-site.ratelimit.sourcecriterion.ipstrategy.depth=1
       - traefik.http.middlewares.cats-limit-site.ratelimit.sourcecriterion.ipstrategy.ipv6subnet=64
       # Retry on another replica; the API is read-only.
