@@ -323,8 +323,10 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		s.log.Error("resize failed", "file", c.File, "err", err)
-		apiError(w, 500, "internal server error")
+		// e.g. animated WebP, which can't be decoded: send the original instead.
+		s.log.Warn("resize failed, sent the original", "file", c.File, "err", err)
+		w.Header().Set("Content-Type", c.Type)
+		http.ServeContent(w, r, c.File, st.ModTime(), f)
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
