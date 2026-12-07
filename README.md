@@ -1,6 +1,6 @@
-# Cat Memes API
+# Cat Images & Memes API
 
-A free, open collection of cat memes. Browse them on the website, or use them in your own apps through a simple API. No sign-up or API key needed.
+A free, open collection of cat images and cat memes. Browse them on the website, or use them in your own apps through a simple API. No sign-up or API key needed.
 
 **Try it now: [cats.undefinedvoid.art](https://cats.undefinedvoid.art/)**, or get a [random cat meme](https://cats.undefinedvoid.art/cats/random).
 
@@ -82,7 +82,11 @@ Any file name is fine. Each meme gets a number when it's added. A maintainer che
 
 The initial collection of cat memes uses the [Cats from Memes dataset on Kaggle](https://www.kaggle.com/datasets/vekosek/cats-from-memes).
 
-Thanks to the dataset contributor for making the collection available!
+Famous cat memes from the [Cat Memes dataset by pielet on Hugging Face](https://huggingface.co/datasets/pielet/cat-memes), MIT License.
+
+Cats 2338 to 3587 are cat photos from the [Cat Images Dataset by AtharvaTaras](https://github.com/AtharvaTaras/Cat-Images-Dataset) (scraped from Bing), CC BY 4.0, added as they are.
+
+Thanks to the dataset contributors for making these collections available!
 
 ## Running it yourself
 
