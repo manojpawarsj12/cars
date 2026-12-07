@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -45,7 +47,8 @@ type Server struct {
 	imageBase string
 	origin    string
 	csp       string
-	static    http.Dir
+	static    fs.FS        // web/: the page's HTML, CSS, JS and icons
+	files     http.Handler // serves static, like express.static
 	images    string
 	log       *slog.Logger
 	resizer   *resize.Pool
@@ -62,7 +65,7 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		byFile:    make(map[string]catalog.Cat, len(cats)),
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		origin:    siteURL + "/images",
-		static:    http.Dir(staticDir),
+		static:    os.DirFS(staticDir),
 		images:    imagesDir,
 		log:       logger,
 		resizer:   resize.NewPool(runtime.NumCPU()),
@@ -73,6 +76,7 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 	for _, c := range cats {
 		s.byFile[c.File] = c
 	}
+	s.files = http.FileServerFS(s.static)
 	s.router = s.routes()
 	return s
 }
@@ -116,7 +120,7 @@ func redirect(w http.ResponseWriter, location string, status int, cacheControl s
 
 func (s *Server) errorPage(w http.ResponseWriter, status int) {
 	w.Header().Set("Cache-Control", "no-store")
-	page, err := os.ReadFile(filepath.Join(string(s.static), strconv.Itoa(status)+".html"))
+	page, err := fs.ReadFile(s.static, strconv.Itoa(status)+".html")
 	if err != nil {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(status)
@@ -179,7 +183,11 @@ func (s *Server) routes() chi.Router {
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		if isAPI(r.URL.Path) {
 			apiError(w, 404, "unknown endpoint; see the endpoint list at /")
-		} else if !s.serveStatic(w, r) {
+		} else if s.isFile(r.URL.Path) {
+			// Browsers revalidate every file (304 when unchanged), so a deploy shows up on the next load.
+			w.Header().Set("Cache-Control", "no-cache")
+			s.files.ServeHTTP(w, r)
+		} else {
 			s.errorPage(w, 404)
 		}
 	})
@@ -394,32 +402,15 @@ func (p sizeParams) query() string {
 	return "?" + v.Encode()
 }
 
-// serveStatic serves a file from web/; false if there is none.
-func (s *Server) serveStatic(w http.ResponseWriter, r *http.Request) bool {
-	p := r.URL.Path
-	if p == "/" {
-		p = "/index.html"
+// isFile reports whether urlPath is a file in web/, or a folder with an index.html; folders are never listed.
+func (s *Server) isFile(urlPath string) bool {
+	name := strings.TrimPrefix(path.Clean(urlPath), "/")
+	if name == "" {
+		name = "."
 	}
-	f, err := s.static.Open(p) // http.Dir rejects paths outside the folder
-	if err != nil {
-		return false
+	st, err := fs.Stat(s.static, name)
+	if err == nil && st.IsDir() {
+		st, err = fs.Stat(s.static, path.Join(name, "index.html"))
 	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil || st.IsDir() {
-		return false
-	}
-	h := w.Header()
-	switch {
-	case strings.HasPrefix(p, "/assets/"):
-		h.Set("Cache-Control", immutable)
-	case p == "/favicon.svg" || p == "/apple-touch-icon.png":
-		h.Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000")
-	case p == "/robots.txt" || p == "/sitemap.xml":
-		h.Set("Cache-Control", "public, max-age=86400")
-	default:
-		h.Set("Cache-Control", "public, max-age=300, stale-while-revalidate=604800")
-	}
-	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
-	return true
+	return err == nil && !st.IsDir()
 }
