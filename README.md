@@ -99,7 +99,7 @@ go run ./cmd/server       # http://localhost:8080, the page and the API together
 
 Every 4xx and 5xx response, and every resize request, is logged as one JSON line to `logs/server.log` (set `LOG_FILE` to change it). The file rotates at 50 MB and the last 5 are kept.
 
-The page is plain static files in `web/`, served as they are, with no build step: edit `web/index.html` and `web/app.js` directly. highlight.js is self-hosted in `web/vendor/`. The code examples use whatever address the page is opened on; the link previews and `robots.txt`/`sitemap.xml` name https://cats.undefinedvoid.art, so change those if you host it elsewhere.
+The page is plain static files in `web/`, served as they are, with no build step: edit `web/index.html` and `web/app.js` directly. Styling is [Pico CSS](https://picocss.com) plus a short `web/site.css`; Pico and highlight.js load from jsDelivr at pinned versions. The code examples use whatever address the page is opened on; the link previews and `robots.txt`/`sitemap.xml` name https://cats.undefinedvoid.art, so change those if you host it elsewhere.
 
 The server serves the images from `assets/` at `/images/{file}`. Put a CDN in front of the site and it caches them; anything it doesn't have yet is read from those files. To serve images from a separate CDN address instead, set `IMAGE_BASE_URL`. Resized images still come from this server, and the page falls back to its copy when the CDN fails.
 

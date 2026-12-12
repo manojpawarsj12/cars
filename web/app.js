@@ -1,11 +1,11 @@
-// Page script: random cat, code examples, infinite-scroll grid. No build step.
-import hljs from "./vendor/highlight/core.min.js";
-import bash from "./vendor/highlight/languages/bash.min.js";
-import go from "./vendor/highlight/languages/go.min.js";
-import javascript from "./vendor/highlight/languages/javascript.min.js";
-import python from "./vendor/highlight/languages/python.min.js";
-import rust from "./vendor/highlight/languages/rust.min.js";
-import xml from "./vendor/highlight/languages/xml.min.js";
+// Page script: random cat, code examples, infinite-scroll grid. No build step; highlight.js comes from jsDelivr, pinned.
+import hljs from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/core.min.js";
+import bash from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/bash.min.js";
+import go from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/go.min.js";
+import javascript from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/javascript.min.js";
+import python from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/python.min.js";
+import rust from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/rust.min.js";
+import xml from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/es/languages/xml.min.js";
 
 for (const [name, lang] of Object.entries({ bash, go, javascript, python, rust, xml })) hljs.registerLanguage(name, lang);
 
@@ -33,14 +33,11 @@ const shown = (start) => Promise.all([
   new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   new Promise((r) => setTimeout(r, 1000 - (Date.now() - start))),
 ]);
-const outputImg = Object.assign(new Image(), { alt: "The cat returned by the request", className: "block w-full rounded-lg" });
-const viewerImg = Object.assign(new Image(), { className: "mx-auto block max-h-[85dvh] max-w-[95vw] rounded-lg" });
+const outputImg = Object.assign(new Image(), { alt: "The cat returned by the request" });
+const viewerImg = new Image();
 document.getElementById("output-img-slot").append(outputImg);
 document.getElementById("viewer-slot").append(viewerImg);
-const randomImg = Object.assign(new Image(), {
-  alt: "A random cat meme",
-  className: "block h-[clamp(200px,45vh,440px)] w-full rounded-lg bg-bg object-contain transition-opacity motion-reduce:transition-none",
-});
+const randomImg = Object.assign(new Image(), { alt: "A random cat meme" });
 document.getElementById("random-slot").append(randomImg);
 
 // ---- Code examples
@@ -161,7 +158,6 @@ for (const name of Object.keys(examples)) {
   const b = document.createElement("button");
   b.textContent = name;
   b.setAttribute("role", "tab");
-  b.className = "shrink-0 rounded-t-lg border border-b-0 border-line bg-surface px-3 py-1.5 text-sm aria-selected:border-code aria-selected:bg-code aria-selected:text-code-ink pointer-coarse:min-h-10 pointer-coarse:px-3.5";
   b.onclick = () => selectTab(name);
   tabs.append(b);
 }
@@ -221,7 +217,7 @@ async function showRandom() {
   randomBtn.disabled = true;
   randomBtn.textContent = "Loading…";
   randomCard.setAttribute("aria-busy", "true");
-  randomImg.classList.add("opacity-40");
+  randomImg.classList.add("loading");
   try {
     const res = await fetch("/api/cats/random");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -235,7 +231,7 @@ async function showRandom() {
     link.textContent = "Couldn't load a cat. Try again.";
   } finally {
     randomCard.removeAttribute("aria-busy");
-    randomImg.classList.remove("opacity-40");
+    randomImg.classList.remove("loading");
     await shown(start);
     randomBtn.disabled = false;
     randomBtn.textContent = "Another cat";
@@ -266,15 +262,12 @@ async function loadMore() {
     for (const cat of data.cats) {
       const b = document.createElement("button");
       b.setAttribute("aria-label", `Open cat #${cat.id}`);
-      b.className = "aspect-square overflow-hidden rounded-lg bg-surface";
       const img = document.createElement("img");
-      img.className = "block size-full object-cover";
       img.src = cat.url;
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
       img.onerror = () => {
         b.disabled = true;
-        b.className += " grid place-items-center p-2 text-center text-xs text-muted";
         b.replaceChildren(`#${cat.id} unavailable`);
       };
       imgs.push(img);

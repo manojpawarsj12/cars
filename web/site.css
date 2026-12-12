@@ -1,0 +1,144 @@
+/* Page-specific styles on top of Pico (vendor/pico). Colours come from Pico's variables, so dark mode just works. */
+
+/* Intro and the random cat, side by side on wide screens */
+.hero {
+  display: grid;
+  gap: var(--pico-spacing);
+  align-items: start;
+}
+@media (min-width: 860px) {
+  .hero { grid-template-columns: 1fr 1fr; }
+}
+.hero > * { min-width: 0; }
+.hero td:first-child { white-space: nowrap; }
+/* Phones: each endpoint on its own row, description underneath */
+@media (max-width: 520px) {
+  .hero tr, .hero td { display: block; }
+  .hero td { padding: 0.15rem 0; border: 0; }
+  .hero tr { padding: 0.5rem 0; border-top: 1px solid var(--pico-table-border-color); }
+  .hero td:first-child { white-space: normal; }
+}
+
+#random-slot img {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 45vh, 440px);
+  object-fit: contain;
+  border-radius: var(--pico-border-radius);
+  transition: opacity 0.15s;
+}
+#random-slot img.loading { opacity: 0.4; }
+#random-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+#random-link { word-break: break-all; }
+#random-btn { margin: 0; min-width: 8.5rem; }
+
+/* Language tabs sitting on top of the code box */
+#tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#tabs button {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--pico-border-radius) var(--pico-border-radius) 0 0;
+  border-bottom: 0;
+  font-size: 0.875rem;
+  background: var(--pico-card-background-color);
+  border-color: var(--pico-muted-border-color);
+  color: inherit;
+}
+#tabs button[aria-selected="true"] {
+  background: #0d1117;
+  border-color: #0d1117;
+  color: #f1ece4;
+}
+
+/* Dark box for the highlighted example; the colours match the highlight.js theme */
+.code-box {
+  background: #0d1117;
+  border-radius: 0 var(--pico-border-radius) var(--pico-border-radius);
+}
+.code-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 0.5rem 0.5rem 0;
+}
+.code-actions button {
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
+  color: #f1ece4;
+  border-color: rgb(255 255 255 / 0.2);
+}
+.code-box pre { margin: 0; background: transparent; }
+.code-box pre code.hljs { padding: 0.25rem 1rem 1rem; background: transparent; }
+
+/* Run output: JSON next to the image */
+#output {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+@media (min-width: 700px) {
+  #output { grid-template-columns: minmax(0, 1fr) 220px; }
+}
+#output pre { margin: 0; padding: 0.75rem; }
+#output img { display: block; width: 100%; border-radius: var(--pico-border-radius); }
+
+/* All cats: square tiles that open the viewer */
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, calc(50% - 6px)), 1fr));
+  gap: clamp(6px, 1.2vw, 12px);
+}
+#grid button {
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--pico-card-background-color);
+}
+#grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#grid button:disabled {
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--pico-muted-color);
+  opacity: 1;
+}
+#sentinel { height: 1px; }
+#status { text-align: center; color: var(--pico-muted-color); }
+
+/* Full-size viewer; a click anywhere closes it */
+#viewer figure { margin: 0; text-align: center; }
+#viewer img {
+  display: block;
+  max-width: 95vw;
+  max-height: 85dvh;
+  margin: 0 auto;
+  border-radius: var(--pico-border-radius);
+}
+#viewer figcaption { margin-top: 0.5rem; color: var(--pico-color); font-size: 0.875rem; }
+
+body > footer { text-align: center; color: var(--pico-muted-color); font-size: 0.875rem; }
+
+/* 404 and 500 pages */
+.error-page {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.error-page h1 { font-size: 3.75rem; color: var(--pico-primary); }

@@ -69,8 +69,8 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		images:    imagesDir,
 		log:       logger,
 		resizer:   resize.NewPool(runtime.NumCPU()),
-		// Scripts and styles from this site only; images from any https host.
-		csp: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self' " + siteURL +
+		// Scripts and styles from this site and jsDelivr (Pico, highlight.js); images from any https host.
+		csp: "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; connect-src 'self' " + siteURL +
 			"; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
 	}
 	for _, c := range cats {
