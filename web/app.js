@@ -267,15 +267,16 @@ async function loadMore() {
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
       img.onerror = () => {
+        if (fallBack(img)) return;
         b.disabled = true;
         b.replaceChildren(`#${cat.id} unavailable`);
       };
       imgs.push(img);
       b.append(img);
       b.onclick = () => {
-        viewerImg.src = cat.url;
+        viewerImg.src = img.src; // the tile's working URL, local if the CDN failed
         viewerImg.alt = img.alt;
-        document.getElementById("viewer-caption").textContent = `#${cat.id} · ${cat.url}`;
+        document.getElementById("viewer-caption").textContent = `#${cat.id} · ${img.src}`;
         viewer.showModal();
       };
       grid.append(b);
