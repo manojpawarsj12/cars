@@ -262,7 +262,6 @@ async function loadMore() {
     const data = await res.json();
     page++;
     total = data.total;
-    document.getElementById("total").textContent = data.total.toLocaleString();
     const imgs = [];
     for (const cat of data.cats) {
       const b = document.createElement("button");
@@ -288,7 +287,7 @@ async function loadMore() {
       };
       grid.append(b);
     }
-    status.textContent = page * PAGE_SIZE >= total ? `That's all ${total.toLocaleString()} cats.` : "";
+    status.textContent = page * PAGE_SIZE >= total ? "That's all the cats." : "";
     // Wait for these images (at most 10s) before loading the next page.
     await Promise.race([Promise.all(imgs.map(settled)), new Promise((r) => setTimeout(r, 10_000))]);
   } catch {
