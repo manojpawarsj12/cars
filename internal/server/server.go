@@ -1,11 +1,14 @@
 // Package server serves the JSON API, the images and the page.
+// The API is declared with Huma, which validates requests and generates the OpenAPI spec
+// (/openapi.json) and the Swagger UI (/docs) from the Go types below.
 package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"html/template"
 	"io/fs"
 	"log/slog"
 	"math/rand/v2"
@@ -14,7 +17,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strconv"
@@ -24,22 +26,20 @@ import (
 	"catmemes/internal/catalog"
 	"catmemes/internal/resize"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/go-playground/validator/v10"
 	"github.com/unrolled/secure"
 )
 
-type catOut struct {
-	ID   int    `json:"id"`
-	Type string `json:"type"`
-	Size int64  `json:"size"`
-	URL  string `json:"url"`
-}
+const (
+	immutable = "public, max-age=31536000, immutable"
+	repoURL   = "https://github.com/manojpawarsj12/cars"
+)
 
-const immutable = "public, max-age=31536000, immutable"
-
-var wholeNum = regexp.MustCompile(`^\d{1,9}$`)
+// Pages rendered as templates with the site's address; everything else in web/ is served as is.
+var templated = map[string]string{"/": "index.html", "/robots.txt": "robots.txt", "/sitemap.xml": "sitemap.xml"}
 
 type Server struct {
 	cats      []catalog.Cat
@@ -47,8 +47,10 @@ type Server struct {
 	imageBase string
 	origin    string
 	csp       string
-	static    fs.FS        // web/: the page's HTML, CSS, JS and icons
-	files     http.Handler // serves static, like express.static
+	static    fs.FS             // web/: the page's HTML, CSS, JS and icons
+	files     http.Handler      // serves static
+	pages     map[string][]byte // templated pages, rendered once at start
+	started   time.Time
 	images    string
 	log       *slog.Logger
 	resizer   *resize.Pool
@@ -56,7 +58,7 @@ type Server struct {
 }
 
 // New returns the site's handler. siteURL has no trailing slash.
-func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, logger *slog.Logger) *Server {
+func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, logger *slog.Logger) (*Server, error) {
 	if imageBase == "" {
 		imageBase = siteURL + "/images"
 	}
@@ -66,25 +68,269 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		origin:    siteURL + "/images",
 		static:    os.DirFS(staticDir),
+		started:   time.Now(),
 		images:    imagesDir,
 		log:       logger,
 		resizer:   resize.NewPool(runtime.NumCPU()),
 		// Scripts and styles from this site and jsDelivr (Pico, highlight.js); images from any https host.
+		// /docs replaces this with Huma's own policy for Swagger UI.
 		csp: "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; connect-src 'self' " + siteURL +
 			"; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
 	}
 	for _, c := range cats {
 		s.byFile[c.File] = c
 	}
+	s.pages = make(map[string][]byte, len(templated))
+	for urlPath, file := range templated {
+		t, err := template.ParseFS(s.static, file)
+		if err != nil {
+			return nil, err
+		}
+		var b bytes.Buffer
+		if err := t.Execute(&b, struct{ SiteURL string }{siteURL}); err != nil {
+			return nil, fmt.Errorf("render %s: %w", file, err)
+		}
+		s.pages[urlPath] = b.Bytes()
+	}
 	s.files = http.FileServerFS(s.static)
-	s.router = s.routes()
-	return s
+	s.router = s.routes(siteURL)
+	return s, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.ServeHTTP(w, r) }
+
+// ---- API types; their tags become the OpenAPI spec.
+
+type catOut struct {
+	ID   int    `json:"id" example:"42"`
+	Type string `json:"type" example:"image/jpeg" doc:"The image's MIME type"`
+	Size int64  `json:"size" example:"22406" doc:"File size in bytes"`
+	URL  string `json:"url" format:"uri" doc:"Direct link to the original image"`
+}
+
+type catResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         catOut
+}
+
+type listResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Total int      `json:"total" doc:"Number of cats in the collection"`
+		Page  int      `json:"page"`
+		Limit int      `json:"limit"`
+		Cats  []catOut `json:"cats"`
+	}
+}
+
+type redirectResponse struct {
+	Status       int
+	Location     string `header:"Location" doc:"The image's address"`
+	CacheControl string `header:"Cache-Control"`
+}
+
+type IDParam struct {
+	ID int `path:"id" minimum:"1" example:"42"`
+}
+
+// SizeParams (exported: Huma reads params only from exported embedded structs) holds ?width= and ?height=; 0 means not given. One keeps the aspect ratio; both set the exact size.
+type SizeParams struct {
+	Width  int `query:"width" minimum:"1" maximum:"4000" doc:"Resize to this width in pixels. With only one of width and height the shape is kept; with both the image is stretched to exactly that size. WebP comes back as PNG, an animated GIF as its first frame."`
+	Height int `query:"height" minimum:"1" maximum:"4000" doc:"Resize to this height in pixels; see width."`
+}
+
+func (p SizeParams) set() bool { return p.Width > 0 || p.Height > 0 }
+
+func (p SizeParams) query() string {
+	v := url.Values{}
+	if p.Width > 0 {
+		v.Set("width", strconv.Itoa(p.Width))
+	}
+	if p.Height > 0 {
+		v.Set("height", strconv.Itoa(p.Height))
+	}
+	if len(v) == 0 {
+		return ""
+	}
+	return "?" + v.Encode()
+}
+
+// apiError is the body of every API error: {"error": "..."}.
+type apiError struct {
+	status  int
+	Message string `json:"error" example:"no cat with id 99999; ids run from 1 to 3587"`
+}
+
+func (e *apiError) Error() string           { return e.Message }
+func (e *apiError) GetStatus() int          { return e.status }
+func (e *apiError) GetHeaders() http.Header { return http.Header{"Cache-Control": {"no-store"}} }
+
+func init() {
+	// Huma's errors in this API's shape; a bad parameter is a 400 naming it, not Huma's 422.
+	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
+		if status == http.StatusUnprocessableEntity {
+			status = http.StatusBadRequest
+		}
+		if len(errs) > 0 && errs[0] != nil {
+			msg = errs[0].Error()
+			if d, ok := errs[0].(huma.ErrorDetailer); ok {
+				detail := d.ErrorDetail()
+				_, name, _ := strings.Cut(detail.Location, ".") // "query.limit" -> "limit"
+				msg = name + ": " + detail.Message
+			}
+		}
+		return &apiError{status: status, Message: msg}
+	}
+}
+
+// ---- Routes
+
+func (s *Server) routes(siteURL string) chi.Router {
+	r := chi.NewRouter()
+	headers := secure.New(secure.Options{
+		ContentSecurityPolicy:   s.csp,
+		ContentTypeNosniff:      true,
+		FrameDeny:               true,
+		ReferrerPolicy:          "strict-origin-when-cross-origin",
+		PermissionsPolicy:       "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+		CrossOriginOpenerPolicy: "same-origin",
+		STSSeconds:              31536000,
+		STSIncludeSubdomains:    true,
+		ForceSTSHeader:          true, // TLS ends at Traefik.
+	})
+	r.Use(s.logRequests, headers.Handler, onlyGetHead, middleware.GetHead, cors)
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write([]byte("ok"))
+	})
+	s.registerAPI(humachi.New(r, s.apiConfig(siteURL)))
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		if isAPI(r.URL.Path) {
+			writeError(w, 404, "unknown endpoint; see the API docs at /docs")
+			return
+		}
+		// Browsers revalidate every file (304 when unchanged), so a deploy shows up on the next load.
+		w.Header().Set("Cache-Control", "no-cache")
+		if page, ok := s.pages[r.URL.Path]; ok {
+			http.ServeContent(w, r, templated[r.URL.Path], s.started, bytes.NewReader(page))
+		} else if s.isFile(r.URL.Path) {
+			s.files.ServeHTTP(w, r)
+		} else {
+			s.errorPage(w, 404)
+		}
+	})
+	return r
+}
+
+func (s *Server) apiConfig(siteURL string) huma.Config {
+	config := huma.DefaultConfig("Cat Images & Memes API", "1.0")
+	config.CreateHooks = nil // no $schema field or Link header in responses
+	config.DocsRenderer = huma.DocsRendererSwaggerUI
+	config.Servers = []*huma.Server{{URL: siteURL}}
+	config.Info.Description = "Free cat images and cat memes. No sign-up or API key; CORS is open. " +
+		"A cat's id and image never change, so links are safe to save. " +
+		"Each IP address may make about 120 API requests a minute and 30 resized-image requests a minute; " +
+		"over that you get status 429 with a Retry-After header."
+	config.Info.License = &huma.License{Name: "MIT (code); images under their datasets' licences", URL: repoURL + "#dataset-sources"}
+	config.OpenAPI.ExternalDocs = &huma.ExternalDocs{Description: "Source code, and running your own copy", URL: repoURL}
+	config.OpenAPI.Tags = []*huma.Tag{
+		{Name: "JSON", Description: "Cats as JSON"},
+		{Name: "Images", Description: "Image links that work in an <img> tag"},
+	}
+	return config
+}
+
+func (s *Server) registerAPI(api huma.API) {
+	huma.Register(api, huma.Operation{
+		OperationID: "randomCat", Method: http.MethodGet, Path: "/api/cats/random",
+		Summary: "A random cat", Tags: []string{"JSON"},
+	}, func(_ context.Context, _ *struct{}) (*catResponse, error) {
+		return &catResponse{CacheControl: "no-store", Body: s.toJSON(s.randomCat())}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getCat", Method: http.MethodGet, Path: "/api/cats/{id}",
+		Summary: "One cat by id", Tags: []string{"JSON"},
+	}, func(_ context.Context, in *IDParam) (*catResponse, error) {
+		c, err := s.cat(in.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &catResponse{CacheControl: immutable, Body: s.toJSON(c)}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listCats", Method: http.MethodGet, Path: "/api/cats",
+		Summary: "A page of cats, in id order", Tags: []string{"JSON"},
+	}, func(_ context.Context, in *struct {
+		Page  int `query:"page" default:"1" minimum:"1" maximum:"1000000000"`
+		Limit int `query:"limit" default:"24" minimum:"1" maximum:"100"`
+	}) (*listResponse, error) {
+		out := &listResponse{CacheControl: "public, max-age=3600, stale-while-revalidate=604800"} // pages change only when cats are added
+		out.Body.Total, out.Body.Page, out.Body.Limit, out.Body.Cats = len(s.cats), in.Page, in.Limit, []catOut{}
+		for i := (in.Page - 1) * in.Limit; i < len(s.cats) && i < in.Page*in.Limit; i++ {
+			out.Body.Cats = append(out.Body.Cats, s.toJSON(s.cats[i]))
+		}
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "randomImage", Method: http.MethodGet, Path: "/cats/random", DefaultStatus: http.StatusFound,
+		Summary: "Redirect to a random image", Tags: []string{"Images"},
+	}, func(_ context.Context, in *SizeParams) (*redirectResponse, error) {
+		return &redirectResponse{Status: http.StatusFound, Location: s.redirectURL(s.randomCat(), *in), CacheControl: "no-store"}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getImage", Method: http.MethodGet, Path: "/cats/{id}", DefaultStatus: http.StatusMovedPermanently,
+		Summary: "Redirect to one cat's image", Tags: []string{"Images"},
+	}, func(_ context.Context, in *struct {
+		IDParam
+		SizeParams
+	}) (*redirectResponse, error) {
+		c, err := s.cat(in.ID)
+		if err != nil {
+			return nil, err
+		}
+		return &redirectResponse{Status: http.StatusMovedPermanently, Location: s.redirectURL(c, in.SizeParams), CacheControl: immutable}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "imageFile", Method: http.MethodGet, Path: "/images/{file}",
+		Summary: "The image file", Tags: []string{"Images"},
+		Description: "Where `/cats/{id}` redirects to. With `width` or `height` it is resized on this server.",
+		Responses: map[string]*huma.Response{"200": {
+			Description: "The image: JPEG, PNG, GIF or WebP",
+			Content:     map[string]*huma.MediaType{"image/*": {}},
+		}},
+	}, func(_ context.Context, in *struct {
+		File string `path:"file" example:"42.jpg"`
+		SizeParams
+	}) (*huma.StreamResponse, error) {
+		c, ok := s.byFile[in.File] // only files listed in cats.json
+		if !ok {
+			return nil, huma.Error404NotFound("no such image")
+		}
+		return &huma.StreamResponse{Body: func(ctx huma.Context) {
+			r, w := humachi.Unwrap(ctx)
+			s.serveImage(w, r, c, in.SizeParams)
+		}}, nil
+	})
+}
+
+func (s *Server) randomCat() catalog.Cat { return s.cats[rand.IntN(len(s.cats))] }
+
+func (s *Server) cat(id int) (catalog.Cat, error) {
+	if id < 1 || id > len(s.cats) {
+		return catalog.Cat{}, huma.Error404NotFound(fmt.Sprintf("no cat with id %d; ids run from 1 to %d", id, len(s.cats)))
+	}
+	return s.cats[id-1], nil
 }
 
 func (s *Server) imageURL(c catalog.Cat) string { return s.imageBase + "/" + url.PathEscape(c.File) }
 
 // Originals redirect to the CDN; resized copies to this server, the only one that resizes.
-func (s *Server) redirectURL(c catalog.Cat, size sizeParams) string {
+func (s *Server) redirectURL(c catalog.Cat, size SizeParams) string {
 	if !size.set() {
 		return s.imageURL(c)
 	}
@@ -95,27 +341,61 @@ func (s *Server) toJSON(c catalog.Cat) catOut {
 	return catOut{ID: c.ID, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
-func cors(h http.Header) {
-	h.Set("Access-Control-Allow-Origin", "*")
+func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, c catalog.Cat, size SizeParams) {
+	path := filepath.Join(s.images, c.File)
+	f, err := os.Open(path)
+	if err != nil {
+		s.log.Error("image listed in cats.json but unreadable", "file", c.File, "err", err)
+		writeError(w, 404, "no such image")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		writeError(w, 500, "internal server error")
+		return
+	}
+	w.Header().Set("Cache-Control", immutable)
+	if !size.set() {
+		w.Header().Set("Content-Type", c.Type)
+		http.ServeContent(w, r, c.File, st.ModTime(), f)
+		return
+	}
+	// Resized copies aren't stored; Cloudflare caches them.
+	data, contentType, err := s.resizer.Resize(r.Context(), path, size.Width, size.Height)
+	if err != nil {
+		if r.Context().Err() != nil {
+			return
+		}
+		// e.g. animated WebP, which can't be decoded: send the original instead.
+		s.log.Warn("resize failed, sent the original", "file", c.File, "err", err)
+		w.Header().Set("Content-Type", c.Type)
+		http.ServeContent(w, r, c.File, st.ModTime(), f)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	http.ServeContent(w, r, c.File, st.ModTime(), bytes.NewReader(data))
 }
 
-func writeJSON(w http.ResponseWriter, status int, cacheControl string, data any) {
-	cors(w.Header())
+// ---- Plumbing outside Huma: errors from middleware, error pages, static files
+
+func isAPI(p string) bool { return strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/cats/") }
+
+// cors opens the API and images to any website.
+func cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isAPI(r.URL.Path) || strings.HasPrefix(r.URL.Path, "/images/") {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", cacheControl)
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
-}
-
-func apiError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, "no-store", map[string]string{"error": msg})
-}
-
-func redirect(w http.ResponseWriter, location string, status int, cacheControl string) {
-	cors(w.Header())
-	w.Header().Set("Location", location)
-	w.Header().Set("Cache-Control", cacheControl)
-	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(apiError{Message: msg})
 }
 
 func (s *Server) errorPage(w http.ResponseWriter, status int) {
@@ -136,69 +416,11 @@ func (s *Server) errorPage(w http.ResponseWriter, status int) {
 	w.Write(page)
 }
 
-func isAPI(p string) bool { return strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/cats/") }
-
-func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.ServeHTTP(w, r) }
-
-func (s *Server) routes() chi.Router {
-	r := chi.NewRouter()
-	headers := secure.New(secure.Options{
-		ContentSecurityPolicy:   s.csp,
-		ContentTypeNosniff:      true,
-		FrameDeny:               true,
-		ReferrerPolicy:          "strict-origin-when-cross-origin",
-		PermissionsPolicy:       "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-		CrossOriginOpenerPolicy: "same-origin",
-		STSSeconds:              31536000,
-		STSIncludeSubdomains:    true,
-		ForceSTSHeader:          true, // TLS ends at Traefik.
-	})
-	r.Use(s.logRequests, headers.Handler, onlyGetHead, middleware.GetHead)
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte("ok"))
-	})
-	r.Get("/images/{file}", s.serveImage)
-	r.Get("/api/cats", s.listCats)
-	r.Get("/api/cats/random", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, "no-store", s.toJSON(s.cats[rand.IntN(len(s.cats))]))
-	})
-	r.Get("/api/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
-			writeJSON(w, 200, immutable, s.toJSON(c))
-		}
-	})
-	r.Get("/cats/random", func(w http.ResponseWriter, r *http.Request) {
-		if size, ok := parseSize(w, r.URL.Query()); ok {
-			redirect(w, s.redirectURL(s.cats[rand.IntN(len(s.cats))], size), 302, "no-store")
-		}
-	})
-	r.Get("/cats/{id}", func(w http.ResponseWriter, r *http.Request) {
-		if c, ok := s.findCat(w, chi.URLParam(r, "id")); ok {
-			if size, ok := parseSize(w, r.URL.Query()); ok {
-				redirect(w, s.redirectURL(c, size), 301, immutable)
-			}
-		}
-	})
-	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
-		if isAPI(r.URL.Path) {
-			apiError(w, 404, "unknown endpoint; see the endpoint list at /")
-		} else if s.isFile(r.URL.Path) {
-			// Browsers revalidate every file (304 when unchanged), so a deploy shows up on the next load.
-			w.Header().Set("Cache-Control", "no-cache")
-			s.files.ServeHTTP(w, r)
-		} else {
-			s.errorPage(w, 404)
-		}
-	})
-	return r
-}
-
 func onlyGetHead(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
-			apiError(w, 405, "only GET and HEAD are supported")
+			writeError(w, 405, "only GET and HEAD are supported")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -214,7 +436,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		defer func() {
 			if panicked = recover(); panicked != nil {
 				if isAPI(r.URL.Path) {
-					apiError(w, 500, "internal server error")
+					writeError(w, 500, "internal server error")
 				} else {
 					s.errorPage(w, 500)
 				}
@@ -248,158 +470,6 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
-}
-
-func (s *Server) listCats(w http.ResponseWriter, r *http.Request) {
-	page, ok := wholeNumber(w, r, "page", 1, 1, 1e9)
-	if !ok {
-		return
-	}
-	limit, ok := wholeNumber(w, r, "limit", 24, 1, 100)
-	if !ok {
-		return
-	}
-	out := []catOut{}
-	for i := (page - 1) * limit; i < len(s.cats) && i < page*limit; i++ {
-		out = append(out, s.toJSON(s.cats[i]))
-	}
-	// Pages change only when memes are added.
-	writeJSON(w, 200, "public, max-age=3600, stale-while-revalidate=604800",
-		map[string]any{"total": len(s.cats), "page": page, "limit": limit, "cats": out})
-}
-
-func (s *Server) findCat(w http.ResponseWriter, raw string) (catalog.Cat, bool) {
-	if !wholeNum.MatchString(raw) {
-		apiError(w, 400, "id must be a positive whole number, e.g. /cats/42")
-		return catalog.Cat{}, false
-	}
-	id, _ := strconv.Atoi(raw)
-	if id < 1 || id > len(s.cats) {
-		apiError(w, 404, fmt.Sprintf("no cat with id %d; ids run from 1 to %d", id, len(s.cats)))
-		return catalog.Cat{}, false
-	}
-	return s.cats[id-1], true
-}
-
-func wholeNumber(w http.ResponseWriter, r *http.Request, name string, fallback, min, max int) (int, bool) {
-	q := r.URL.Query()
-	if !q.Has(name) {
-		return fallback, true
-	}
-	n, err := strconv.Atoi(q.Get(name))
-	if !wholeNum.MatchString(q.Get(name)) || err != nil || n < min || n > max {
-		apiError(w, 400, fmt.Sprintf("%s must be a whole number from %d to %d", name, min, max))
-		return 0, false
-	}
-	return n, true
-}
-
-// serveImage serves only files listed in cats.json.
-func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
-	c, ok := s.byFile[chi.URLParam(r, "file")]
-	if !ok {
-		apiError(w, 404, "no such image")
-		return
-	}
-	size, ok := parseSize(w, r.URL.Query())
-	if !ok {
-		return
-	}
-	path := filepath.Join(s.images, c.File)
-	f, err := os.Open(path)
-	if err != nil {
-		s.log.Error("image listed in cats.json but unreadable", "file", c.File, "err", err)
-		apiError(w, 404, "no such image")
-		return
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		apiError(w, 500, "internal server error")
-		return
-	}
-	cors(w.Header())
-	w.Header().Set("Cache-Control", immutable)
-	if !size.set() {
-		w.Header().Set("Content-Type", c.Type)
-		http.ServeContent(w, r, c.File, st.ModTime(), f)
-		return
-	}
-	// Resized copies aren't stored; Cloudflare caches them.
-	data, contentType, err := s.resizer.Resize(r.Context(), path, size.width(), size.height())
-	if err != nil {
-		if r.Context().Err() != nil {
-			return
-		}
-		// e.g. animated WebP, which can't be decoded: send the original instead.
-		s.log.Warn("resize failed, sent the original", "file", c.File, "err", err)
-		w.Header().Set("Content-Type", c.Type)
-		http.ServeContent(w, r, c.File, st.ModTime(), f)
-		return
-	}
-	w.Header().Set("Content-Type", contentType)
-	http.ServeContent(w, r, c.File, st.ModTime(), bytes.NewReader(data))
-}
-
-const maxSide = 4000
-
-var validate = validator.New(validator.WithRequiredStructEnabled())
-
-// sizeParams holds ?width= and ?height=. One keeps the aspect ratio; both set the exact size.
-type sizeParams struct {
-	Width  *int `validate:"omitempty,min=1,max=4000"`
-	Height *int `validate:"omitempty,min=1,max=4000"`
-}
-
-func parseSize(w http.ResponseWriter, q url.Values) (sizeParams, bool) {
-	var p sizeParams
-	for _, f := range []struct {
-		name string
-		dst  **int
-	}{{"width", &p.Width}, {"height", &p.Height}} {
-		if !q.Has(f.name) {
-			continue
-		}
-		n, err := strconv.Atoi(q.Get(f.name))
-		if err != nil {
-			apiError(w, 400, fmt.Sprintf("%s must be a whole number from 1 to %d", f.name, maxSide))
-			return p, false
-		}
-		*f.dst = &n
-	}
-	var errs validator.ValidationErrors
-	if err := validate.Struct(p); errors.As(err, &errs) {
-		apiError(w, 400, fmt.Sprintf("%s must be a whole number from 1 to %d", strings.ToLower(errs[0].Field()), maxSide))
-		return p, false
-	} else if err != nil {
-		panic(err) // unreachable unless a struct tag is wrong
-	}
-	return p, true
-}
-
-func (p sizeParams) set() bool   { return p.Width != nil || p.Height != nil }
-func (p sizeParams) width() int  { return deref(p.Width) }
-func (p sizeParams) height() int { return deref(p.Height) }
-
-func deref(n *int) int {
-	if n == nil {
-		return 0
-	}
-	return *n
-}
-
-func (p sizeParams) query() string {
-	v := url.Values{}
-	if p.Width != nil {
-		v.Set("width", strconv.Itoa(*p.Width))
-	}
-	if p.Height != nil {
-		v.Set("height", strconv.Itoa(*p.Height))
-	}
-	if len(v) == 0 {
-		return ""
-	}
-	return "?" + v.Encode()
 }
 
 // isFile reports whether urlPath is a file in web/, or a folder with an index.html; folders are never listed.

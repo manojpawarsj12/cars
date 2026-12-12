@@ -4,4 +4,4 @@ Allow: /
 Disallow: /api/
 Disallow: /cats/random
 
-Sitemap: https://cats.undefinedvoid.art/sitemap.xml
+Sitemap: {{.SiteURL}}/sitemap.xml

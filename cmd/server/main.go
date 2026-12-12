@@ -40,7 +40,10 @@ func main() {
 	requestLog := &lumberjack.Logger{Filename: os.ExpandEnv(env("LOG_FILE", "logs/server.log")), MaxSize: 50, MaxBackups: 5, Compress: true}
 	defer requestLog.Close()
 	logger := slog.New(slog.NewJSONHandler(requestLog, nil))
-	s := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"), logger)
+	s, err := server.New(cats, siteURL, os.Getenv("IMAGE_BASE_URL"), env("STATIC_DIR", "web"), env("IMAGES_DIR", "assets"), logger)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	srv := &http.Server{
 		Addr:              env("ADDR", ":8080"),
