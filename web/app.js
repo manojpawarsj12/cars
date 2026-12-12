@@ -226,7 +226,7 @@ async function showRandom() {
     const res = await fetch("/api/cats/random");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const cat = await res.json();
-    randomImg.src = sized(cat.url, 900);
+    randomImg.src = cat.url;
     await randomImg.decode();
     link.href = cat.url;
     link.textContent = `/cats/${cat.id}`;
@@ -270,7 +270,7 @@ async function loadMore() {
       b.className = "aspect-square overflow-hidden rounded-lg bg-surface";
       const img = document.createElement("img");
       img.className = "block size-full object-cover";
-      img.src = sized(cat.url, 400);
+      img.src = cat.url;
       img.loading = "lazy";
       img.alt = `Cat meme #${cat.id}`;
       img.onerror = () => {
