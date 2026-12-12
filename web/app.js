@@ -223,8 +223,8 @@ async function showRandom() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const cat = await res.json();
     randomImg.src = cat.url;
-    await randomImg.decode();
-    link.href = cat.url;
+    await decodeOrFallBack(randomImg);
+    link.href = randomImg.src;
     link.textContent = `/cats/${cat.id}`;
   } catch {
     link.removeAttribute("href");
