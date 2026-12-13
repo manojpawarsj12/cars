@@ -6,3 +6,6 @@
 /assets/
 
 /logs/
+
+# Downloaded datasets
+*.zip

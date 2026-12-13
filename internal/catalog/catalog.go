@@ -35,10 +35,12 @@ var magic = map[string]func([]byte) bool{
 
 // Cat is one image; its ID is its 1-based position in cats.json.
 type Cat struct {
-	ID   int    `json:"id"`
-	File string `json:"file"`
-	Type string `json:"type"`
-	Size int64  `json:"size"`
+	ID       int    `json:"id"`
+	File     string `json:"file"`
+	Type     string `json:"type"`
+	Size     int64  `json:"size"`
+	Category string `json:"category"`
+	Breed    string `json:"breed,omitempty"`
 }
 
 var digits = regexp.MustCompile(`\d+`)
@@ -54,7 +56,8 @@ func Num(name string) int {
 func typeOf(name string) string { return types[strings.ToLower(filepath.Ext(name))] }
 
 // Manifest lists dir's images in file-name order, so IDs stay stable as files are appended.
-func Manifest(dir string) ([]Cat, error) {
+// Category and breed come from labels, by file name; a file without one is "submitted".
+func Manifest(dir string, labels map[string]Cat) ([]Cat, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -77,7 +80,11 @@ func Manifest(dir string) ([]Cat, error) {
 		if err != nil {
 			return nil, err
 		}
-		cats[i] = Cat{ID: i + 1, File: f.Name(), Type: typeOf(f.Name()), Size: info.Size()}
+		l := labels[f.Name()]
+		if l.Category == "" {
+			l.Category = "submitted"
+		}
+		cats[i] = Cat{ID: i + 1, File: f.Name(), Type: typeOf(f.Name()), Size: info.Size(), Category: l.Category, Breed: l.Breed}
 	}
 	return cats, nil
 }
@@ -116,4 +123,23 @@ func Check(dir string) ([]string, error) {
 		}
 	}
 	return problems, nil
+}
+
+// Categories, in the order the API lists them.
+var Categories = []string{"memes", "photos", "submitted"}
+
+var slug = regexp.MustCompile(`^[a-z]+(-[a-z]+)*$`)
+
+// Slug turns a dataset's breed folder name into the API's breed name:
+// "maine_coon_cat" and "Maine Coon Cat" are both "maine-coon". It returns "" if letters a-z don't spell it.
+func Slug(name string) string {
+	f := strings.Fields(strings.NewReplacer("_", " ", "-", " ").Replace(strings.ToLower(name)))
+	if len(f) > 1 && f[len(f)-1] == "cat" {
+		f = f[:len(f)-1]
+	}
+	s := strings.Join(f, "-")
+	if !slug.MatchString(s) {
+		return ""
+	}
+	return s
 }

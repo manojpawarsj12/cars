@@ -32,15 +32,24 @@ docker build -t cats . && docker run --rm -p 8080:8080 --env-file .env cats
 |---|---|
 | `GET /api/cats/random` | A random cat as JSON |
 | `GET /api/cats/{id}` | One cat as JSON |
+| `GET /api/cats/random/{count}` | Up to 50 different random cats: `{"cats": [...]}` |
 | `GET /api/cats?page=1&limit=24` | A page of cats (`limit` up to 100) |
+| `GET /api/categories` | The categories and how many cats each has |
+| `GET /api/categories/{name}?page=1&limit=24` | A page of one category's cats |
+| `GET /api/categories/{name}/random` | A random cat from one category |
+| `GET /api/breeds` | The 68 breeds and coat types, each with a (silly) description and a photo count |
+| `GET /api/breeds/{breed}?page=1&limit=24` | A page of one breed's photos, e.g. `maine-coon` |
+| `GET /api/breeds/{breed}/random` | A random photo of one breed |
 | `GET /cats/random` | Redirects to a random image |
 | `GET /cats/{id}` | Redirects to that cat's image |
 
 Add `?width=` and/or `?height=` (1 to 4000 pixels) to any image link to resize it. Each cat in JSON looks like:
 
 ```json
-{ "id": 42, "type": "image/jpeg", "size": 22406, "url": "https://…/42.jpg" }
+{ "id": 4000, "category": "photos", "breed": "maine-coon", "type": "image/png", "size": 80509, "url": "https://…/4000.png" }
 ```
+
+`category` is `memes`, `photos` or `submitted` (added by contributors). `breed` is there only for photos labelled with one.
 
 Image links work anywhere an image does: `<img src="https://cats.undefinedvoid.art/cats/random">`. CORS is open, and a cat's id and image never change. The [Swagger docs](https://cats.undefinedvoid.art/docs) list every parameter, response and error, and you can try each endpoint from there. The website has examples in JavaScript, Python, Go, Rust and curl.
 
@@ -67,6 +76,8 @@ To deploy with HTTPS, set `DOMAIN` and `CF_DNS_API_TOKEN` in `.env` (the domain'
 
 Images must be cat memes, `.jpg`, `.jpeg`, `.png`, `.gif` or `.webp`, 5 MB or smaller, safe for work, and something you have the right to share. `go run ./cmd/cats check` runs the same checks a maintainer does.
 
+To add a breed dataset, put it in folders named after the breeds (`maine_coon_cat/`, `Maine Coon/` and `maine-coon/` all become `maine-coon`) and run `go run ./cmd/cats add-breeds path/to/dataset`. It copies the images into `assets/` as photos of those breeds, skips exact duplicates of images already there, and updates `cats.json`. A new breed also needs a description in `internal/server/breeds.go`; the tests check for it.
+
 ## Dataset sources
 
 | Cats | Source | Licence |
@@ -74,6 +85,9 @@ Images must be cat memes, `.jpg`, `.jpeg`, `.png`, `.gif` or `.webp`, 5 MB or sm
 | 1 to 2283 | [Cats from Memes](https://www.kaggle.com/datasets/vekosek/cats-from-memes) by vekosek3000, on Kaggle | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | 2284 to 2337 | [Cat Memes](https://huggingface.co/datasets/pielet/cat-memes) by pielet, on Hugging Face | MIT |
 | 2338 to 3587 | [Cat Images Dataset](https://github.com/AtharvaTaras/Cat-Images-Dataset) by AtharvaTaras, scraped from Bing | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 3588 to 8411 | [Cat Breeds Dataset](https://github.com/AtharvaTaras/Cat-Breeds-Dataset) by Atharva Taras, 2026; breed labels from its folders. Changes: files renumbered, 11 exact duplicates left out | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| 8412 to 15411 | [CatBreedsRefined-7k](https://www.kaggle.com/datasets/doctrinek/catbreedsrefined-7k) (v2) by DoctrineK, on Kaggle, itself built from [Gano Cat Breed Image Collection](https://www.kaggle.com/datasets/shawngano/gano-cat-breed-image-collection), [Pop Cats](https://www.kaggle.com/datasets/knucharat/pop-cats), [Aml-Hassan-Abd-El-hamid/datasets](https://github.com/Aml-Hassan-Abd-El-hamid/datasets) and [Cat Breeds Dataset Cleared](https://www.kaggle.com/datasets/denispotapov/cat-breeds-dataset-cleared); breed labels from its folders. Changes: files renumbered | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 15412 to 135240 | [Cat Breeds Dataset](https://www.kaggle.com/datasets/ma7555/cat-breeds-dataset) by ma7555, on Kaggle: photos from Petfinder adoption listings, labelled by the people who listed the cats, so some labels are coat colours (calico, tuxedo) rather than breeds. Changes: files renumbered, 6,778 exact duplicates left out, a few folders renamed to match the breed names above, two files given their real extension | [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) / [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/) |
 
 Images keep their datasets' licences, so check them before reusing images. Thanks to the dataset authors for sharing them.
 

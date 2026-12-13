@@ -70,8 +70,13 @@
             <tr><td><code>GET /cats/random</code></td><td>A random image (redirects to the image file)</td></tr>
             <tr><td><code>GET /cats/{id}</code></td><td>The image itself, e.g. <a href="/cats/1">/cats/1</a></td></tr>
             <tr><td><code>GET /api/cats/random</code></td><td>A random cat as JSON</td></tr>
+            <tr><td><code>GET /api/cats/random/{count}</code></td><td>Up to 50 different random cats, e.g. <a href="/api/cats/random/3">/api/cats/random/3</a></td></tr>
             <tr><td><code>GET /api/cats/{id}</code></td><td>One cat as JSON</td></tr>
             <tr><td><code>GET /api/cats?page=1&amp;limit=24</code></td><td>A page of cats (limit up to 100)</td></tr>
+            <tr><td><code>GET /api/categories</code></td><td>The categories (<code>memes</code>, <code>photos</code>) and their sizes</td></tr>
+            <tr><td><code>GET /api/categories/{name}/random</code></td><td>A random cat from one category, e.g. <a href="/api/categories/photos/random">photos</a>; <code>/api/categories/{name}</code> pages through it</td></tr>
+            <tr><td><code>GET /api/breeds</code></td><td>The breeds, with a (silly) description of each</td></tr>
+            <tr><td><code>GET /api/breeds/{breed}/random</code></td><td>A random photo of one breed, e.g. <a href="/api/breeds/maine-coon/random">maine-coon</a>; <code>/api/breeds/{breed}</code> pages through it</td></tr>
             <tr><td><code>?width=300&amp;height=200</code></td><td>Resize any image link: width, height or both, 1 to 4000 pixels, e.g. <a href="/cats/1?width=300">/cats/1?width=300</a></td></tr>
           </tbody>
         </table>
@@ -104,6 +109,17 @@
 
   <section>
     <h2>All cats</h2>
+    <div class="filters">
+      <div id="filter" role="group" aria-label="Show category">
+        <button data-source="/api/cats" aria-pressed="true">All</button>
+        <button data-source="/api/categories/memes" aria-pressed="false" class="outline">Memes</button>
+        <button data-source="/api/categories/photos" aria-pressed="false" class="outline">Photos</button>
+      </div>
+      <select id="breed" aria-label="Show one breed" hidden>
+        <option value="">Any breed</option>
+      </select>
+    </div>
+    <p id="breed-info" hidden></p>
     <div id="grid"></div>
     <div id="sentinel"></div>
     <p id="status">Loading…</p>
@@ -116,11 +132,18 @@
     <a href="https://github.com/manojpawarsj12/cars" rel="noopener">Source code on GitHub</a>.</p>
 </footer>
 
-<dialog id="viewer">
+<dialog id="viewer" aria-label="Cat viewer">
   <figure>
     <div id="viewer-slot"></div>
     <figcaption id="viewer-caption"></figcaption>
   </figure>
+  <div class="viewer-actions">
+    <button id="prev-btn" class="secondary" aria-label="Previous cat" title="Previous (←)">←</button>
+    <button id="copy-link-btn" class="secondary">Copy link</button>
+    <a id="download-link" role="button" class="secondary" download>Download</a>
+    <button id="close-btn" class="secondary">Close</button>
+    <button id="next-btn" class="secondary" aria-label="Next cat" title="Next (→)">→</button>
+  </div>
 </dialog>
 </body>
 </html>

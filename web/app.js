@@ -45,7 +45,7 @@ const examples = {
   "fetch": `// Get a random cat as JSON, then show the image
 const res = await fetch("${BASE}/api/cats/random");
 const cat = await res.json();
-console.log(cat); // { id, type, size, url }
+console.log(cat); // { id, category, type, size, url }
 
 const img = document.createElement("img");
 img.src = cat.url;
@@ -75,7 +75,7 @@ curl "${BASE}/api/cats?page=2&limit=10"`,
   "Python": `import requests
 
 cat = requests.get("${BASE}/api/cats/random").json()
-print(cat)  # {'id': ..., 'type': ..., 'size': ..., 'url': ...}
+print(cat)  # {'id': ..., 'category': ..., 'type': ..., 'size': ..., 'url': ...}
 
 ext = cat["type"].split("/")[1]
 with open(f"cat_{cat['id']}.{ext}", "wb") as f:
@@ -240,22 +240,24 @@ async function showRandom() {
 randomBtn.onclick = showRandom;
 showRandom();
 
-// ---- Grid with infinite scroll
+// ---- Grid with infinite scroll, filtered by category
 const grid = document.getElementById("grid");
 const status = document.getElementById("status");
 const viewer = document.getElementById("viewer");
+const caption = document.getElementById("viewer-caption");
 const PAGE_SIZE = 100;
-let page = 0, total = Infinity, loading = false;
+let page = 0, total = Infinity, source = "/api/cats", gen = 0, loadingGen = -1;
 const settled = (img) =>
   img.complete ? Promise.resolve() : new Promise((r) => (img.addEventListener("load", r), img.addEventListener("error", r)));
 
 async function loadMore() {
-  if (loading || page * PAGE_SIZE >= total) return;
-  loading = true;
+  if (loadingGen === gen || page * PAGE_SIZE >= total) return;
+  const g = (loadingGen = gen); // a filter change bumps gen; this call's results are then dropped
   try {
-    const res = await fetch(`/api/cats?page=${page + 1}&limit=${PAGE_SIZE}`);
+    const res = await fetch(`${source}?page=${page + 1}&limit=${PAGE_SIZE}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (g !== gen) return;
     page++;
     total = data.total;
     const imgs = [];
@@ -265,7 +267,7 @@ async function loadMore() {
       const img = document.createElement("img");
       img.src = cat.url;
       img.loading = "lazy";
-      img.alt = `Cat meme #${cat.id}`;
+      img.alt = cat.breed ? `${breedName(cat.breed)} cat, #${cat.id}` : `Cat ${cat.category === "photos" ? "photo" : "meme"} #${cat.id}`;
       img.onerror = () => {
         if (fallBack(img)) return;
         b.disabled = true;
@@ -273,27 +275,116 @@ async function loadMore() {
       };
       imgs.push(img);
       b.append(img);
-      b.onclick = () => {
-        viewerImg.src = img.src; // the tile's working URL, local if the CDN failed
-        viewerImg.alt = img.alt;
-        document.getElementById("viewer-caption").textContent = `#${cat.id} · ${img.src}`;
-        viewer.showModal();
-      };
+      b.cat = cat;
+      b.onclick = () => openViewer(b);
       grid.append(b);
     }
     status.textContent = page * PAGE_SIZE >= total ? "That's all the cats." : "";
     // Wait for these images (at most 10s) before loading the next page.
     await Promise.race([Promise.all(imgs.map(settled)), new Promise((r) => setTimeout(r, 10_000))]);
   } catch {
-    status.textContent = "Couldn't load cats. Reload the page to try again.";
+    if (g === gen) status.textContent = "Couldn't load cats. Reload the page to try again.";
   } finally {
-    loading = false;
+    if (loadingGen === g) loadingGen = -1;
+    // Re-observe so a still-visible sentinel loads the next page.
+    if (g === gen && !status.textContent) (observer.unobserve(sentinel), observer.observe(sentinel));
   }
-  // Re-observe so a still-visible sentinel loads the next page.
-  if (!status.textContent) (observer.unobserve(sentinel), observer.observe(sentinel));
 }
-viewerImg.onerror = () => fallBack(viewerImg) || (document.getElementById("viewer-caption").textContent = "This image couldn't be loaded.");
-viewer.onclick = () => viewer.close();
+
+// Show a different list in the grid, from the start.
+function setSource(url) {
+  if (url === source) return;
+  source = url;
+  gen++;
+  page = 0;
+  total = Infinity;
+  grid.replaceChildren();
+  status.textContent = "";
+  observer.unobserve(sentinel);
+  observer.observe(sentinel);
+}
+const filterButtons = document.querySelectorAll("#filter button");
+const pressOnly = (f) => {
+  for (const o of filterButtons) {
+    o.setAttribute("aria-pressed", o === f);
+    o.classList.toggle("outline", o !== f);
+  }
+};
+for (const f of filterButtons) {
+  f.onclick = () => {
+    pressOnly(f);
+    breedSelect.value = "";
+    breedInfo.hidden = true;
+    setSource(f.dataset.source);
+  };
+}
+
+// ---- Breeds: a dropdown, always shown, that shows one breed with its description
+const breedSelect = document.getElementById("breed");
+const breedInfo = document.getElementById("breed-info");
+const breedName = (slug) => slug.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+const descriptions = {};
+fetch("/api/breeds")
+  .then((r) => (r.ok ? r.json() : Promise.reject()))
+  .then(({ breeds }) => {
+    for (const b of breeds) {
+      descriptions[b.name] = b.description;
+      breedSelect.append(new Option(`${breedName(b.name)} (${b.count})`, b.name));
+    }
+    breedSelect.hidden = breeds.length === 0;
+  })
+  .catch(() => {}); // no breeds: the dropdown stays hidden
+breedSelect.onchange = () => {
+  const b = breedSelect.value;
+  if (!b) return filterButtons[0].click(); // "Any breed": back to all cats
+  pressOnly(null);
+  breedInfo.textContent = descriptions[b] || "";
+  breedInfo.hidden = !descriptions[b];
+  setSource(`/api/breeds/${b}`);
+};
+
+// ---- Viewer: the tile's image, with previous/next, copy link and download
+let tile = null;
+function openViewer(b) {
+  tile = b;
+  const { id } = b.cat;
+  const img = b.querySelector("img");
+  viewerImg.src = img.src; // the tile's working URL, local if the CDN failed
+  viewerImg.alt = img.alt;
+  caption.textContent = `#${id} · ${b.cat.breed ? breedName(b.cat.breed) : b.cat.category}`;
+  const download = document.getElementById("download-link");
+  download.href = local(img.src); // same origin, so the download attribute works
+  download.download = `cat_${local(img.src).split("/").pop()}`;
+  if (!viewer.open) viewer.showModal();
+}
+// The next or previous tile that still has an image.
+function step(dir) {
+  let b = tile;
+  do b = dir > 0 ? b?.nextElementSibling : b?.previousElementSibling;
+  while (b && b.disabled);
+  if (b) {
+    openViewer(b);
+    b.scrollIntoView({ block: "nearest" });
+  }
+}
+document.getElementById("prev-btn").onclick = () => step(-1);
+document.getElementById("next-btn").onclick = () => step(1);
+document.getElementById("close-btn").onclick = () => viewer.close();
+document.getElementById("copy-link-btn").onclick = async (e) => {
+  try {
+    await navigator.clipboard.writeText(`${BASE}/cats/${tile.cat.id}`);
+    e.target.textContent = "Copied";
+  } catch {
+    e.target.textContent = "Copy failed";
+  }
+  setTimeout(() => (e.target.textContent = "Copy link"), 1200);
+};
+viewer.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") step(-1);
+  else if (e.key === "ArrowRight") step(1);
+});
+viewerImg.onerror = () => fallBack(viewerImg) || (caption.textContent = "This image couldn't be loaded.");
+viewer.onclick = (e) => !e.target.closest(".viewer-actions") && viewer.close();
 const sentinel = document.getElementById("sentinel");
 const observer = new IntersectionObserver((e) => e[0].isIntersecting && loadMore(), { rootMargin: "800px" });
 observer.observe(sentinel);

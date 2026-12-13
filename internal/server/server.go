@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,9 @@ var templated = map[string]string{"/": "index.html", "/robots.txt": "robots.txt"
 type Server struct {
 	cats      []catalog.Cat
 	byFile    map[string]catalog.Cat
+	byCat     map[string][]catalog.Cat
+	byBreed   map[string][]catalog.Cat
+	breeds    []string // sorted
 	imageBase string
 	origin    string
 	csp       string
@@ -65,6 +69,8 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 	s := &Server{
 		cats:      cats,
 		byFile:    make(map[string]catalog.Cat, len(cats)),
+		byCat:     map[string][]catalog.Cat{},
+		byBreed:   map[string][]catalog.Cat{},
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		origin:    siteURL + "/images",
 		static:    os.DirFS(staticDir),
@@ -79,7 +85,15 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 	}
 	for _, c := range cats {
 		s.byFile[c.File] = c
+		s.byCat[c.Category] = append(s.byCat[c.Category], c)
+		if c.Breed != "" {
+			s.byBreed[c.Breed] = append(s.byBreed[c.Breed], c)
+		}
 	}
+	for b := range s.byBreed {
+		s.breeds = append(s.breeds, b)
+	}
+	slices.Sort(s.breeds)
 	s.pages = make(map[string][]byte, len(templated))
 	for urlPath, file := range templated {
 		t, err := template.ParseFS(s.static, file)
@@ -102,10 +116,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.router.Se
 // ---- API types; their tags become the OpenAPI spec.
 
 type catOut struct {
-	ID   int    `json:"id" example:"42"`
-	Type string `json:"type" example:"image/jpeg" doc:"The image's MIME type"`
-	Size int64  `json:"size" example:"22406" doc:"File size in bytes"`
-	URL  string `json:"url" format:"uri" doc:"Direct link to the original image"`
+	ID       int    `json:"id" example:"42"`
+	Category string `json:"category" example:"photos" doc:"memes, photos or submitted; see /api/categories"`
+	Breed    string `json:"breed,omitempty" example:"maine-coon" doc:"The breed, for photos labelled with one; see /api/breeds"`
+	Type     string `json:"type" example:"image/jpeg" doc:"The image's MIME type"`
+	Size     int64  `json:"size" example:"22406" doc:"File size in bytes"`
+	URL      string `json:"url" format:"uri" doc:"Direct link to the original image"`
 }
 
 type catResponse struct {
@@ -115,12 +131,69 @@ type catResponse struct {
 
 type listResponse struct {
 	CacheControl string `header:"Cache-Control"`
+	Body         listBody
+}
+
+type listBody struct {
+	Total int      `json:"total" doc:"Number of cats in the collection (or category)"`
+	Page  int      `json:"page"`
+	Limit int      `json:"limit"`
+	Cats  []catOut `json:"cats"`
+}
+
+type catsResponse struct {
+	CacheControl string `header:"Cache-Control"`
 	Body         struct {
-		Total int      `json:"total" doc:"Number of cats in the collection"`
-		Page  int      `json:"page"`
-		Limit int      `json:"limit"`
-		Cats  []catOut `json:"cats"`
+		Cats []catOut `json:"cats"`
 	}
+}
+
+type categoriesResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Categories []categoryOut `json:"categories"`
+	}
+}
+
+type categoryOut struct {
+	Name        string `json:"name" example:"memes"`
+	Description string `json:"description"`
+	Count       int    `json:"count" example:"2337" doc:"Number of cats in this category"`
+}
+
+var categoryInfo = map[string]string{
+	"memes":     "Cat memes, from the Kaggle and Hugging Face meme datasets",
+	"photos":    "Photos of cats, most labelled with a breed",
+	"submitted": "Cats added to this collection by contributors",
+}
+
+type breedsResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Breeds []breedOut `json:"breeds"`
+	}
+}
+
+type breedOut struct {
+	Name        string `json:"name" example:"maine-coon"`
+	Description string `json:"description,omitempty" doc:"A short, silly description of the breed"`
+	Count       int    `json:"count" example:"368" doc:"Number of photos of this breed"`
+}
+
+// BreedParam is the {breed} of a breed, as /api/breeds names it.
+type BreedParam struct {
+	Breed string `path:"breed" pattern:"^[a-z]+(-[a-z]+)*$" maxLength:"50" example:"maine-coon"`
+}
+
+// PageParams is ?page= and ?limit=.
+type PageParams struct {
+	Page  int `query:"page" default:"1" minimum:"1" maximum:"1000000000"`
+	Limit int `query:"limit" default:"24" minimum:"1" maximum:"100"`
+}
+
+// CategoryParam is the {name} of a category.
+type CategoryParam struct {
+	Name string `path:"name" enum:"memes,photos,submitted" example:"memes"`
 }
 
 type redirectResponse struct {
@@ -235,6 +308,8 @@ func (s *Server) apiConfig(siteURL string) huma.Config {
 	config.OpenAPI.ExternalDocs = &huma.ExternalDocs{Description: "Source code, and running your own copy", URL: repoURL}
 	config.OpenAPI.Tags = []*huma.Tag{
 		{Name: "JSON", Description: "Cats as JSON"},
+		{Name: "Categories", Description: "Cats grouped by the dataset they came from"},
+		{Name: "Breeds", Description: "Photos labelled with a breed"},
 		{Name: "Images", Description: "Image links that work in an <img> tag"},
 	}
 	return config
@@ -262,16 +337,99 @@ func (s *Server) registerAPI(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listCats", Method: http.MethodGet, Path: "/api/cats",
 		Summary: "A page of cats, in id order", Tags: []string{"JSON"},
+	}, func(_ context.Context, in *PageParams) (*listResponse, error) {
+		return s.page(s.cats, *in), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "randomCats", Method: http.MethodGet, Path: "/api/cats/random/{count}",
+		Summary: "Several random cats, no repeats", Tags: []string{"JSON"},
+		Description: "Up to 50 different cats in random order.",
 	}, func(_ context.Context, in *struct {
-		Page  int `query:"page" default:"1" minimum:"1" maximum:"1000000000"`
-		Limit int `query:"limit" default:"24" minimum:"1" maximum:"100"`
-	}) (*listResponse, error) {
-		out := &listResponse{CacheControl: "public, max-age=3600, stale-while-revalidate=604800"} // pages change only when cats are added
-		out.Body.Total, out.Body.Page, out.Body.Limit, out.Body.Cats = len(s.cats), in.Page, in.Limit, []catOut{}
-		for i := (in.Page - 1) * in.Limit; i < len(s.cats) && i < in.Page*in.Limit; i++ {
+		Count int `path:"count" minimum:"1" maximum:"50" example:"3"`
+	}) (*catsResponse, error) {
+		out := &catsResponse{CacheControl: "no-store"}
+		out.Body.Cats = make([]catOut, 0, in.Count)
+		for _, i := range rand.Perm(len(s.cats))[:min(in.Count, len(s.cats))] {
 			out.Body.Cats = append(out.Body.Cats, s.toJSON(s.cats[i]))
 		}
 		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listCategories", Method: http.MethodGet, Path: "/api/categories",
+		Summary: "The categories and how many cats each has", Tags: []string{"Categories"},
+	}, func(_ context.Context, _ *struct{}) (*categoriesResponse, error) {
+		out := &categoriesResponse{CacheControl: "public, max-age=3600"}
+		out.Body.Categories = []categoryOut{}
+		for _, name := range catalog.Categories {
+			if n := len(s.byCat[name]); n > 0 {
+				out.Body.Categories = append(out.Body.Categories, categoryOut{name, categoryInfo[name], n})
+			}
+		}
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listCategory", Method: http.MethodGet, Path: "/api/categories/{name}",
+		Summary: "A page of one category's cats, in id order", Tags: []string{"Categories"},
+	}, func(_ context.Context, in *struct {
+		CategoryParam
+		PageParams
+	}) (*listResponse, error) {
+		pool, err := s.category(in.Name)
+		if err != nil {
+			return nil, err
+		}
+		return s.page(pool, in.PageParams), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "randomInCategory", Method: http.MethodGet, Path: "/api/categories/{name}/random",
+		Summary: "A random cat from one category", Tags: []string{"Categories"},
+	}, func(_ context.Context, in *CategoryParam) (*catResponse, error) {
+		pool, err := s.category(in.Name)
+		if err != nil {
+			return nil, err
+		}
+		return &catResponse{CacheControl: "no-store", Body: s.toJSON(pool[rand.IntN(len(pool))])}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listBreeds", Method: http.MethodGet, Path: "/api/breeds",
+		Summary: "The breeds, a silly description of each, and how many photos each has", Tags: []string{"Breeds"},
+	}, func(_ context.Context, _ *struct{}) (*breedsResponse, error) {
+		out := &breedsResponse{CacheControl: "public, max-age=3600"}
+		out.Body.Breeds = make([]breedOut, 0, len(s.breeds))
+		for _, b := range s.breeds {
+			out.Body.Breeds = append(out.Body.Breeds, breedOut{b, breedInfo[b], len(s.byBreed[b])})
+		}
+		return out, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listBreed", Method: http.MethodGet, Path: "/api/breeds/{breed}",
+		Summary: "A page of one breed's photos, in id order", Tags: []string{"Breeds"},
+	}, func(_ context.Context, in *struct {
+		BreedParam
+		PageParams
+	}) (*listResponse, error) {
+		pool, err := s.breed(in.Breed)
+		if err != nil {
+			return nil, err
+		}
+		return s.page(pool, in.PageParams), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "randomOfBreed", Method: http.MethodGet, Path: "/api/breeds/{breed}/random",
+		Summary: "A random photo of one breed", Tags: []string{"Breeds"},
+	}, func(_ context.Context, in *BreedParam) (*catResponse, error) {
+		pool, err := s.breed(in.Breed)
+		if err != nil {
+			return nil, err
+		}
+		return &catResponse{CacheControl: "no-store", Body: s.toJSON(pool[rand.IntN(len(pool))])}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -327,6 +485,31 @@ func (s *Server) cat(id int) (catalog.Cat, error) {
 	return s.cats[id-1], nil
 }
 
+func (s *Server) category(name string) ([]catalog.Cat, error) {
+	pool := s.byCat[name]
+	if len(pool) == 0 {
+		return nil, huma.Error404NotFound(fmt.Sprintf("no cats in category %s yet", name))
+	}
+	return pool, nil
+}
+
+func (s *Server) breed(name string) ([]catalog.Cat, error) {
+	pool := s.byBreed[name]
+	if len(pool) == 0 {
+		return nil, huma.Error404NotFound(fmt.Sprintf("no breed %s; see /api/breeds for the list", name))
+	}
+	return pool, nil
+}
+
+func (s *Server) page(pool []catalog.Cat, p PageParams) *listResponse {
+	out := &listResponse{CacheControl: "public, max-age=3600, stale-while-revalidate=604800"} // pages change only when cats are added
+	out.Body = listBody{Total: len(pool), Page: p.Page, Limit: p.Limit, Cats: []catOut{}}
+	for i := (p.Page - 1) * p.Limit; i < len(pool) && i < p.Page*p.Limit; i++ {
+		out.Body.Cats = append(out.Body.Cats, s.toJSON(pool[i]))
+	}
+	return out
+}
+
 func (s *Server) imageURL(c catalog.Cat) string { return s.imageBase + "/" + url.PathEscape(c.File) }
 
 // Originals redirect to the CDN; resized copies to this server, the only one that resizes.
@@ -338,7 +521,7 @@ func (s *Server) redirectURL(c catalog.Cat, size SizeParams) string {
 }
 
 func (s *Server) toJSON(c catalog.Cat) catOut {
-	return catOut{ID: c.ID, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
+	return catOut{ID: c.ID, Category: c.Category, Breed: c.Breed, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
 func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, c catalog.Cat, size SizeParams) {
