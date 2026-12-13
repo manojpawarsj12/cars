@@ -46,8 +46,8 @@ type Server struct {
 	cats      []catalog.Cat
 	byFile    map[string]catalog.Cat
 	byCat     map[string][]catalog.Cat
-	byBreed   map[string][]catalog.Cat
-	breeds    []string // sorted
+	breeds    *labelSet
+	coats     *labelSet
 	imageBase string
 	origin    string
 	csp       string
@@ -70,7 +70,8 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		cats:      cats,
 		byFile:    make(map[string]catalog.Cat, len(cats)),
 		byCat:     map[string][]catalog.Cat{},
-		byBreed:   map[string][]catalog.Cat{},
+		breeds:    newLabelSet("breeds", "breed"),
+		coats:     newLabelSet("coats", "coat"),
 		imageBase: strings.TrimSuffix(imageBase, "/"),
 		origin:    siteURL + "/images",
 		static:    os.DirFS(staticDir),
@@ -78,22 +79,19 @@ func New(cats []catalog.Cat, siteURL, imageBase, staticDir, imagesDir string, lo
 		images:    imagesDir,
 		log:       logger,
 		resizer:   resize.NewPool(runtime.NumCPU()),
-		// Scripts and styles from this site and jsDelivr (Pico, highlight.js); images from any https host.
+		// Scripts and styles from this site and jsDelivr (highlight.js), fonts from jsDelivr (@fontsource); images from any https host.
 		// /docs replaces this with Huma's own policy for Swagger UI.
-		csp: "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' https: data:; connect-src 'self' " + siteURL +
+		csp: "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' https: data:; connect-src 'self' " + siteURL +
 			"; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
 	}
 	for _, c := range cats {
 		s.byFile[c.File] = c
 		s.byCat[c.Category] = append(s.byCat[c.Category], c)
-		if c.Breed != "" {
-			s.byBreed[c.Breed] = append(s.byBreed[c.Breed], c)
-		}
+		s.breeds.add(c.Breed, c)
+		s.coats.add(c.Coat, c)
 	}
-	for b := range s.byBreed {
-		s.breeds = append(s.breeds, b)
-	}
-	slices.Sort(s.breeds)
+	s.breeds.sort()
+	s.coats.sort()
 	s.pages = make(map[string][]byte, len(templated))
 	for urlPath, file := range templated {
 		t, err := template.ParseFS(s.static, file)
@@ -119,6 +117,7 @@ type catOut struct {
 	ID       int    `json:"id" example:"42"`
 	Category string `json:"category" example:"photos" doc:"memes, photos or submitted; see /api/categories"`
 	Breed    string `json:"breed,omitempty" example:"maine-coon" doc:"The breed, for photos labelled with one; see /api/breeds"`
+	Coat     string `json:"coat,omitempty" example:"calico" doc:"The coat colour or pattern, for photos labelled with one instead of a breed; see /api/coats"`
 	Type     string `json:"type" example:"image/jpeg" doc:"The image's MIME type"`
 	Size     int64  `json:"size" example:"22406" doc:"File size in bytes"`
 	URL      string `json:"url" format:"uri" doc:"Direct link to the original image"`
@@ -167,22 +166,115 @@ var categoryInfo = map[string]string{
 	"submitted": "Cats added to this collection by contributors",
 }
 
-type breedsResponse struct {
-	CacheControl string `header:"Cache-Control"`
-	Body         struct {
-		Breeds []breedOut `json:"breeds"`
+// labelSet indexes the cats that carry one kind of label: breeds or coats.
+type labelSet struct {
+	kind, one string // "breeds", "breed"
+	by        map[string][]catalog.Cat
+	names     []string // sorted
+}
+
+func newLabelSet(kind, one string) *labelSet {
+	return &labelSet{kind: kind, one: one, by: map[string][]catalog.Cat{}}
+}
+
+func (l *labelSet) add(name string, c catalog.Cat) {
+	if name != "" {
+		l.by[name] = append(l.by[name], c)
 	}
 }
 
-type breedOut struct {
-	Name        string `json:"name" example:"maine-coon"`
-	Description string `json:"description,omitempty" doc:"A short, silly description of the breed"`
-	Count       int    `json:"count" example:"368" doc:"Number of photos of this breed"`
+func (l *labelSet) sort() {
+	for n := range l.by {
+		l.names = append(l.names, n)
+	}
+	slices.Sort(l.names)
 }
 
-// BreedParam is the {breed} of a breed, as /api/breeds names it.
-type BreedParam struct {
-	Breed string `path:"breed" pattern:"^[a-z]+(-[a-z]+)*$" maxLength:"50" example:"maine-coon"`
+func (l *labelSet) get(name string) ([]catalog.Cat, error) {
+	pool := l.by[name]
+	if len(pool) == 0 {
+		return nil, huma.Error404NotFound(fmt.Sprintf("no %s %s; see /api/%s for the list", l.one, name, l.kind))
+	}
+	return pool, nil
+}
+
+type labelOut struct {
+	Name        string `json:"name" example:"maine-coon"`
+	Description string `json:"description,omitempty" doc:"A short, silly description"`
+	Count       int    `json:"count" example:"1901" doc:"Number of photos with this label"`
+}
+
+func (s *Server) labelOut(l *labelSet, name string) labelOut {
+	return labelOut{name, descriptions[name], len(l.by[name])}
+}
+
+type breedsResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Breeds []labelOut `json:"breeds"`
+	}
+}
+
+type coatsResponse struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Coats []labelOut `json:"coats"`
+	}
+}
+
+// NameParam is the {name} of a breed or coat, as /api/breeds and /api/coats spell it.
+type NameParam struct {
+	Name string `path:"name" pattern:"^[a-z]+(-[a-z]+)*$" maxLength:"50" example:"maine-coon"`
+}
+
+// CountParam is how many cats to return.
+type CountParam struct {
+	Count int `path:"count" minimum:"1" maximum:"50" example:"3"`
+}
+
+// FilterParams narrows a random pick; every filter given must match.
+type FilterParams struct {
+	Category string `query:"category" enum:"memes,photos,submitted" doc:"Only cats in this category"`
+	Breed    string `query:"breed" pattern:"^[a-z]+(-[a-z]+)*$" maxLength:"50" doc:"Only photos of this breed, as /api/breeds names it"`
+	Coat     string `query:"coat" pattern:"^[a-z]+(-[a-z]+)*$" maxLength:"50" doc:"Only photos with this coat, as /api/coats names it"`
+	Type     string `query:"type" enum:"jpeg,png,gif,webp" doc:"Only images of this file type"`
+}
+
+// pool returns the cats matching every filter given, starting from the smallest index.
+func (s *Server) pool(f FilterParams) ([]catalog.Cat, error) {
+	pool := s.cats
+	if f.Category != "" {
+		pool = s.byCat[f.Category]
+	}
+	for _, l := range []struct {
+		set  *labelSet
+		name string
+	}{{s.breeds, f.Breed}, {s.coats, f.Coat}} {
+		if l.name == "" {
+			continue
+		}
+		p, err := l.set.get(l.name)
+		if err != nil {
+			return nil, err
+		}
+		if len(p) < len(pool) {
+			pool = p
+		}
+	}
+	if f == (FilterParams{}) {
+		return pool, nil
+	}
+	var out []catalog.Cat
+	for _, c := range pool {
+		if (f.Category == "" || c.Category == f.Category) && (f.Breed == "" || c.Breed == f.Breed) &&
+			(f.Coat == "" || c.Coat == f.Coat) && (f.Type == "" || c.Type == "image/"+f.Type) {
+			out = append(out, c)
+		}
+	}
+	if len(out) == 0 {
+		return nil, huma.Error404NotFound("no cats match those filters")
+	}
+	return out, nil
 }
 
 // PageParams is ?page= and ?limit=.
@@ -208,9 +300,12 @@ type IDParam struct {
 
 // SizeParams (exported: Huma reads params only from exported embedded structs) holds ?width= and ?height=; 0 means not given. One keeps the aspect ratio; both set the exact size.
 type SizeParams struct {
-	Width  int `query:"width" minimum:"1" maximum:"4000" doc:"Resize to this width in pixels. With only one of width and height the shape is kept; with both the image is stretched to exactly that size. WebP comes back as PNG, an animated GIF as its first frame."`
-	Height int `query:"height" minimum:"1" maximum:"4000" doc:"Resize to this height in pixels; see width."`
+	Width  int    `query:"width" minimum:"1" maximum:"4000" doc:"Resize to this width in pixels. With only one of width and height the shape is kept; with both the image is stretched to exactly that size. WebP comes back as PNG, an animated GIF as its first frame."`
+	Height int    `query:"height" minimum:"1" maximum:"4000" doc:"Resize to this height in pixels; see width."`
+	Fit    string `query:"fit" enum:"stretch,cover" doc:"With both width and height: stretch (the default) or cover, which fills the size and crops the overflow from the edges."`
 }
+
+func (p SizeParams) crop() bool { return p.Fit == "cover" }
 
 func (p SizeParams) set() bool { return p.Width > 0 || p.Height > 0 }
 
@@ -221,6 +316,9 @@ func (p SizeParams) query() string {
 	}
 	if p.Height > 0 {
 		v.Set("height", strconv.Itoa(p.Height))
+	}
+	if p.Fit != "" && len(v) > 0 {
+		v.Set("fit", p.Fit)
 	}
 	if len(v) == 0 {
 		return ""
@@ -310,6 +408,8 @@ func (s *Server) apiConfig(siteURL string) huma.Config {
 		{Name: "JSON", Description: "Cats as JSON"},
 		{Name: "Categories", Description: "Cats grouped by the dataset they came from"},
 		{Name: "Breeds", Description: "Photos labelled with a breed"},
+		{Name: "Coats", Description: "Photos labelled with a coat colour or pattern (calico, tuxedo, tabby…) instead of a breed"},
+		{Name: "Fun", Description: "A quiz, a cat of the day, and numbers"},
 		{Name: "Images", Description: "Image links that work in an <img> tag"},
 	}
 	return config
@@ -318,9 +418,13 @@ func (s *Server) apiConfig(siteURL string) huma.Config {
 func (s *Server) registerAPI(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "randomCat", Method: http.MethodGet, Path: "/api/cats/random",
-		Summary: "A random cat", Tags: []string{"JSON"},
-	}, func(_ context.Context, _ *struct{}) (*catResponse, error) {
-		return &catResponse{CacheControl: "no-store", Body: s.toJSON(s.randomCat())}, nil
+		Summary: "A random cat, optionally filtered", Tags: []string{"JSON"},
+	}, func(_ context.Context, in *FilterParams) (*catResponse, error) {
+		pool, err := s.pool(*in)
+		if err != nil {
+			return nil, err
+		}
+		return &catResponse{CacheControl: "no-store", Body: s.toJSON(pick(pool))}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -336,24 +440,31 @@ func (s *Server) registerAPI(api huma.API) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "listCats", Method: http.MethodGet, Path: "/api/cats",
-		Summary: "A page of cats, in id order", Tags: []string{"JSON"},
-	}, func(_ context.Context, in *PageParams) (*listResponse, error) {
-		return s.page(s.cats, *in), nil
+		Summary: "A page of cats, in id order, optionally filtered", Tags: []string{"JSON"},
+	}, func(_ context.Context, in *struct {
+		PageParams
+		FilterParams
+	}) (*listResponse, error) {
+		pool, err := s.pool(in.FilterParams)
+		if err != nil {
+			return nil, err
+		}
+		return s.page(pool, in.PageParams), nil
 	})
 
 	huma.Register(api, huma.Operation{
 		OperationID: "randomCats", Method: http.MethodGet, Path: "/api/cats/random/{count}",
 		Summary: "Several random cats, no repeats", Tags: []string{"JSON"},
-		Description: "Up to 50 different cats in random order.",
+		Description: "Up to 50 different cats in random order, optionally filtered.",
 	}, func(_ context.Context, in *struct {
-		Count int `path:"count" minimum:"1" maximum:"50" example:"3"`
+		CountParam
+		FilterParams
 	}) (*catsResponse, error) {
-		out := &catsResponse{CacheControl: "no-store"}
-		out.Body.Cats = make([]catOut, 0, in.Count)
-		for _, i := range rand.Perm(len(s.cats))[:min(in.Count, len(s.cats))] {
-			out.Body.Cats = append(out.Body.Cats, s.toJSON(s.cats[i]))
+		pool, err := s.pool(in.FilterParams)
+		if err != nil {
+			return nil, err
 		}
-		return out, nil
+		return s.several(pool, in.Count), nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -395,48 +506,47 @@ func (s *Server) registerAPI(api huma.API) {
 		return &catResponse{CacheControl: "no-store", Body: s.toJSON(pool[rand.IntN(len(pool))])}, nil
 	})
 
-	huma.Register(api, huma.Operation{
-		OperationID: "listBreeds", Method: http.MethodGet, Path: "/api/breeds",
-		Summary: "The breeds, a silly description of each, and how many photos each has", Tags: []string{"Breeds"},
-	}, func(_ context.Context, _ *struct{}) (*breedsResponse, error) {
+	registerLabels(api, s, s.breeds, "Breeds", func(names []labelOut) *breedsResponse {
 		out := &breedsResponse{CacheControl: "public, max-age=3600"}
-		out.Body.Breeds = make([]breedOut, 0, len(s.breeds))
-		for _, b := range s.breeds {
-			out.Body.Breeds = append(out.Body.Breeds, breedOut{b, breedInfo[b], len(s.byBreed[b])})
-		}
-		return out, nil
+		out.Body.Breeds = names
+		return out
 	})
-
-	huma.Register(api, huma.Operation{
-		OperationID: "listBreed", Method: http.MethodGet, Path: "/api/breeds/{breed}",
-		Summary: "A page of one breed's photos, in id order", Tags: []string{"Breeds"},
-	}, func(_ context.Context, in *struct {
-		BreedParam
-		PageParams
-	}) (*listResponse, error) {
-		pool, err := s.breed(in.Breed)
-		if err != nil {
-			return nil, err
-		}
-		return s.page(pool, in.PageParams), nil
+	registerLabels(api, s, s.coats, "Coats", func(names []labelOut) *coatsResponse {
+		out := &coatsResponse{CacheControl: "public, max-age=3600"}
+		out.Body.Coats = names
+		return out
 	})
-
-	huma.Register(api, huma.Operation{
-		OperationID: "randomOfBreed", Method: http.MethodGet, Path: "/api/breeds/{breed}/random",
-		Summary: "A random photo of one breed", Tags: []string{"Breeds"},
-	}, func(_ context.Context, in *BreedParam) (*catResponse, error) {
-		pool, err := s.breed(in.Breed)
-		if err != nil {
-			return nil, err
-		}
-		return &catResponse{CacheControl: "no-store", Body: s.toJSON(pool[rand.IntN(len(pool))])}, nil
-	})
+	s.registerFun(api)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "randomImage", Method: http.MethodGet, Path: "/cats/random", DefaultStatus: http.StatusFound,
-		Summary: "Redirect to a random image", Tags: []string{"Images"},
-	}, func(_ context.Context, in *SizeParams) (*redirectResponse, error) {
-		return &redirectResponse{Status: http.StatusFound, Location: s.redirectURL(s.randomCat(), *in), CacheControl: "no-store"}, nil
+		Summary: "Redirect to a random image, optionally filtered", Tags: []string{"Images"},
+	}, func(_ context.Context, in *struct {
+		FilterParams
+		SizeParams
+	}) (*redirectResponse, error) {
+		pool, err := s.pool(in.FilterParams)
+		if err != nil {
+			return nil, err
+		}
+		return &redirectResponse{Status: http.StatusFound, Location: s.redirectURL(pick(pool), in.SizeParams), CacheControl: "no-store"}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "placeholder", Method: http.MethodGet, Path: "/cats/{width}/{height}", DefaultStatus: http.StatusFound,
+		Summary: "A placeholder: a random cat cropped to exactly this size", Tags: []string{"Images"},
+		Description: "Like the old placekitten.com: `<img src=\"/cats/300/200\">` shows a different 300x200 cat each time. Filters narrow the pick.",
+	}, func(_ context.Context, in *struct {
+		Width  int `path:"width" minimum:"1" maximum:"4000" example:"300"`
+		Height int `path:"height" minimum:"1" maximum:"4000" example:"200"`
+		FilterParams
+	}) (*redirectResponse, error) {
+		pool, err := s.pool(in.FilterParams)
+		if err != nil {
+			return nil, err
+		}
+		size := SizeParams{Width: in.Width, Height: in.Height, Fit: "cover"}
+		return &redirectResponse{Status: http.StatusFound, Location: s.redirectURL(pick(pool), size), CacheControl: "no-store"}, nil
 	})
 
 	huma.Register(api, huma.Operation{
@@ -476,7 +586,27 @@ func (s *Server) registerAPI(api huma.API) {
 	})
 }
 
-func (s *Server) randomCat() catalog.Cat { return s.cats[rand.IntN(len(s.cats))] }
+func pick(pool []catalog.Cat) catalog.Cat { return pool[rand.IntN(len(pool))] }
+
+// several returns up to count different cats from pool, in random order.
+func (s *Server) several(pool []catalog.Cat, count int) *catsResponse {
+	out := &catsResponse{CacheControl: "no-store"}
+	out.Body.Cats = make([]catOut, 0, min(count, len(pool)))
+	if count*4 < len(pool) { // a few from many: draw and skip repeats instead of shuffling the whole pool
+		seen := map[int]bool{}
+		for len(out.Body.Cats) < count {
+			if i := rand.IntN(len(pool)); !seen[i] {
+				seen[i] = true
+				out.Body.Cats = append(out.Body.Cats, s.toJSON(pool[i]))
+			}
+		}
+		return out
+	}
+	for _, i := range rand.Perm(len(pool))[:min(count, len(pool))] {
+		out.Body.Cats = append(out.Body.Cats, s.toJSON(pool[i]))
+	}
+	return out
+}
 
 func (s *Server) cat(id int) (catalog.Cat, error) {
 	if id < 1 || id > len(s.cats) {
@@ -489,14 +619,6 @@ func (s *Server) category(name string) ([]catalog.Cat, error) {
 	pool := s.byCat[name]
 	if len(pool) == 0 {
 		return nil, huma.Error404NotFound(fmt.Sprintf("no cats in category %s yet", name))
-	}
-	return pool, nil
-}
-
-func (s *Server) breed(name string) ([]catalog.Cat, error) {
-	pool := s.byBreed[name]
-	if len(pool) == 0 {
-		return nil, huma.Error404NotFound(fmt.Sprintf("no breed %s; see /api/breeds for the list", name))
 	}
 	return pool, nil
 }
@@ -521,7 +643,7 @@ func (s *Server) redirectURL(c catalog.Cat, size SizeParams) string {
 }
 
 func (s *Server) toJSON(c catalog.Cat) catOut {
-	return catOut{ID: c.ID, Category: c.Category, Breed: c.Breed, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
+	return catOut{ID: c.ID, Category: c.Category, Breed: c.Breed, Coat: c.Coat, Type: c.Type, Size: c.Size, URL: s.imageURL(c)}
 }
 
 func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, c catalog.Cat, size SizeParams) {
@@ -545,7 +667,7 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request, c catalog.Ca
 		return
 	}
 	// Resized copies aren't stored; Cloudflare caches them.
-	data, contentType, err := s.resizer.Resize(r.Context(), path, size.Width, size.Height)
+	data, contentType, err := s.resizer.Resize(r.Context(), path, size.Width, size.Height, size.crop())
 	if err != nil {
 		if r.Context().Err() != nil {
 			return

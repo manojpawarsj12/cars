@@ -9,3 +9,5 @@
 
 # Downloaded datasets
 *.zip
+.wrangler/
+.impeccable/hook.cache.json

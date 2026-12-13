@@ -9,8 +9,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"catmemes"
 	"catmemes/internal/catalog"
@@ -19,6 +22,10 @@ import (
 )
 
 func newTestServer(t *testing.T) *Server {
+	return newTestServerWith(t, []catalog.Cat{{ID: 1, File: "1.jpg", Type: "image/jpeg", Size: 1, Category: "memes"}, {ID: 2, File: "2.png", Type: "image/png", Size: 2, Category: "photos", Breed: "maine-coon"}, {ID: 3, File: "3.jpg", Type: "image/jpeg", Size: 3, Category: "photos", Coat: "calico"}})
+}
+
+func newTestServerWith(t *testing.T, cats []catalog.Cat) *Server {
 	t.Helper()
 	web, images := t.TempDir(), t.TempDir()
 	for name, body := range map[string]string{
@@ -34,7 +41,6 @@ func newTestServer(t *testing.T) *Server {
 	if err := imaging.Save(imaging.New(400, 200, image.Black.C), filepath.Join(images, "1.jpg")); err != nil {
 		t.Fatal(err)
 	}
-	cats := []catalog.Cat{{ID: 1, File: "1.jpg", Type: "image/jpeg", Size: 1, Category: "memes"}, {ID: 2, File: "2.png", Type: "image/png", Size: 2, Category: "photos", Breed: "maine-coon"}}
 	s, err := New(cats, "https://cats.example.com", "https://cdn.example.com", web, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -57,9 +63,11 @@ func TestAPI(t *testing.T) {
 	}{
 		{"/api/cats/1", 200, `"url":"https://cdn.example.com/1.jpg"`, "Cache-Control", immutable},
 		{"/api/cats/random", 200, `"id":`, "Cache-Control", "no-store"},
-		{"/api/cats?limit=1&page=2", 200, `"total":2,"page":2,"limit":1,"cats":[{"id":2`, "Access-Control-Allow-Origin", "*"},
+		{"/api/cats?limit=1&page=2", 200, `"total":3,"page":2,"limit":1,"cats":[{"id":2`, "Access-Control-Allow-Origin", "*"},
 		{"/api/cats?page=9", 200, `"cats":[]`, "", ""},
-		{"/api/cats/3", 404, `{"error":"no cat with id 3; ids run from 1 to 2"}`, "Cache-Control", "no-store"},
+		{"/api/cats?category=photos&type=png", 200, `"total":1,"page":1,"limit":24,"cats":[{"id":2`, "", ""},
+		{"/api/cats?coat=calico", 200, `"total":1,`, "", ""},
+		{"/api/cats/4", 404, `{"error":"no cat with id 4; ids run from 1 to 3"}`, "Cache-Control", "no-store"},
 		{"/api/cats/abc", 400, `{"error":"id: `, "", ""},
 		{"/api/cats?limit=101", 400, `{"error":"limit: `, "", ""},
 		{"/api/cats/1", 200, `"category":"memes"`, "", ""},
@@ -73,7 +81,27 @@ func TestAPI(t *testing.T) {
 		{"/api/breeds/maine-coon", 200, `"total":1,"page":1,"limit":24,"cats":[{"id":2,"category":"photos","breed":"maine-coon"`, "", ""},
 		{"/api/breeds/maine-coon/random", 200, `"breed":"maine-coon"`, "Cache-Control", "no-store"},
 		{"/api/breeds/dachshund", 404, `{"error":"no breed dachshund; see /api/breeds for the list"}`, "", ""},
-		{"/api/breeds/Maine_Coon", 400, `{"error":"breed: `, "", ""},
+		{"/api/breeds/Maine_Coon", 400, `{"error":"name: `, "", ""},
+		{"/api/breeds/maine-coon/info", 200, `{"name":"maine-coon","description":"Gentle giant`, "", ""},
+		{"/api/breeds/maine-coon/info", 200, `"count":1,"sample":{"id":2`, "", ""},
+		{"/api/breeds/random", 200, `"name":"maine-coon"`, "Cache-Control", "no-store"},
+		{"/api/breeds/maine-coon/random/5", 200, `{"cats":[{"id":2,`, "", ""},
+		{"/api/coats", 200, `{"coats":[{"name":"calico","description":"`, "", ""},
+		{"/api/coats/calico/random", 200, `"coat":"calico"`, "", ""},
+		{"/api/coats/maine-coon", 404, `{"error":"no coat maine-coon; see /api/coats for the list"}`, "", ""},
+		{"/api/cats/random?breed=maine-coon", 200, `{"id":2,`, "", ""},
+		{"/api/cats/random?coat=calico&type=jpeg", 200, `{"id":3,`, "", ""},
+		{"/api/cats/random/3?category=photos&type=png", 200, `{"cats":[{"id":2,`, "", ""},
+		{"/api/cats/random?category=memes&breed=maine-coon", 404, `{"error":"no cats match those filters"}`, "", ""},
+		{"/api/cats/random?type=bmp", 400, `{"error":"type: `, "", ""},
+		{"/cats/random?breed=maine-coon", 302, "", "Location", "https://cdn.example.com/2.png"},
+		{"/cats/300/200?category=memes", 302, "", "Location", "https://cats.example.com/images/1.jpg?fit=cover&height=200&width=300"},
+		{"/cats/0/200", 400, `{"error":"width: `, "", ""},
+		{"/images/1.jpg?width=10&height=10&fit=cover", 200, "", "Content-Type", "image/jpeg"},
+		{"/images/1.jpg?width=10&fit=sideways", 400, `{"error":"fit: `, "", ""},
+		{"/api/quiz", 404, `{"error":"not enough breeds for a quiz yet"}`, "", ""},
+		{"/api/cats/daily", 200, `"id":`, "", ""},
+		{"/api/stats", 200, `{"total":3,"categories":{"memes":1,"photos":2},"types":{"image/jpeg":2,"image/png":1},"breeds":1,"coats":1}`, "", ""},
 		{"/api/categories/dogs", 400, `{"error":"name: `, "", ""},
 		{"/api/nope", 404, `{"error":"unknown endpoint`, "", ""},
 		{"/cats/1", 301, "", "Location", "https://cdn.example.com/1.jpg"},
@@ -122,7 +150,9 @@ func TestSpecDocumentsEveryEndpoint(t *testing.T) {
 	if err := json.NewDecoder(get(newTestServer(t), "/openapi.json").Body).Decode(&spec); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"/api/cats", "/api/cats/random", "/api/cats/{id}", "/api/cats/random/{count}", "/api/categories", "/api/categories/{name}", "/api/categories/{name}/random", "/api/breeds", "/api/breeds/{breed}", "/api/breeds/{breed}/random", "/cats/random", "/cats/{id}", "/images/{file}"} {
+	for _, p := range []string{"/api/cats", "/api/cats/random", "/api/cats/{id}", "/api/cats/random/{count}", "/api/categories", "/api/categories/{name}", "/api/categories/{name}/random", "/api/breeds", "/api/breeds/random", "/api/breeds/{name}", "/api/breeds/{name}/info", "/api/breeds/{name}/random", "/api/breeds/{name}/random/{count}",
+		"/api/coats", "/api/coats/random", "/api/coats/{name}", "/api/coats/{name}/info", "/api/coats/{name}/random", "/api/coats/{name}/random/{count}",
+		"/api/quiz", "/api/cats/daily", "/api/stats", "/cats/{width}/{height}", "/cats/random", "/cats/{id}", "/images/{file}"} {
 		if _, ok := spec.Paths[p]; !ok {
 			t.Errorf("spec is missing %s", p)
 		}
@@ -135,8 +165,12 @@ func TestRandomCatsAreDifferent(t *testing.T) {
 	if err := json.NewDecoder(get(newTestServer(t), "/api/cats/random/50").Body).Decode(&out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Cats) != 2 || out.Cats[0].ID == out.Cats[1].ID {
-		t.Errorf("got %+v, want cats 1 and 2 once each", out.Cats)
+	ids := map[int]bool{}
+	for _, c := range out.Cats {
+		ids[c.ID] = true
+	}
+	if len(out.Cats) != 3 || len(ids) != 3 {
+		t.Errorf("got %+v, want cats 1, 2 and 3 once each", out.Cats)
 	}
 }
 
@@ -146,8 +180,41 @@ func TestEveryBreedHasADescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range cats {
-		if c.Breed != "" && breedInfo[c.Breed] == "" {
-			t.Errorf("breed %s (cat %d) has no description in breeds.go", c.Breed, c.ID)
+		for _, l := range []string{c.Breed, c.Coat} {
+			if l != "" && descriptions[l] == "" {
+				t.Errorf("%s (cat %d) has no description in breeds.go", l, c.ID)
+			}
 		}
+	}
+}
+
+func TestQuiz(t *testing.T) {
+	var cats []catalog.Cat
+	for i, b := range []string{"siamese", "persian", "bengal", "sphynx", "domestic-shorthair"} {
+		cats = append(cats, catalog.Cat{ID: i + 1, File: strconv.Itoa(i+1) + ".jpg", Type: "image/jpeg", Category: "photos", Breed: b})
+	}
+	s := newTestServerWith(t, cats)
+	for range 20 {
+		var q struct {
+			ID      int
+			Choices []string
+			Answer  string
+		}
+		if err := json.NewDecoder(get(s, "/api/quiz").Body).Decode(&q); err != nil {
+			t.Fatal(err)
+		}
+		if len(q.Choices) != 4 || !slices.Contains(q.Choices, q.Answer) || slices.Contains(q.Choices, "domestic-shorthair") || cats[q.ID-1].Breed != q.Answer {
+			t.Fatalf("bad quiz: %+v", q)
+		}
+	}
+}
+
+func TestCatOfTheDayIsStableForADay(t *testing.T) {
+	morning := time.Date(2026, 12, 13, 1, 0, 0, 0, time.UTC)
+	if dayIndex(morning, 1000) != dayIndex(morning.Add(22*time.Hour), 1000) {
+		t.Error("the same day gave two cats")
+	}
+	if dayIndex(morning, 1000) == dayIndex(morning.Add(24*time.Hour), 1000) && dayIndex(morning, 1000) == dayIndex(morning.Add(48*time.Hour), 1000) {
+		t.Error("three days in a row gave the same cat")
 	}
 }

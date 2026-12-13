@@ -18,6 +18,7 @@ type Pool struct {
 type job struct {
 	path          string
 	width, height int
+	crop          bool
 	out           chan result
 }
 
@@ -32,7 +33,7 @@ func NewPool(workers int) *Pool {
 	for range workers {
 		go func() {
 			for j := range p.jobs {
-				data, contentType, err := resizeFile(j.path, j.width, j.height)
+				data, contentType, err := resizeFile(j.path, j.width, j.height, j.crop)
 				j.out <- result{data, contentType, err}
 			}
 		}()
@@ -41,8 +42,9 @@ func NewPool(workers int) *Pool {
 }
 
 // Resize scales the image at path; a 0 width or height keeps the aspect ratio.
-func (p *Pool) Resize(ctx context.Context, path string, width, height int) ([]byte, string, error) {
-	j := job{path: path, width: width, height: height, out: make(chan result, 1)} // buffered so workers never block on abandoned jobs
+// With both set, crop fills that size and trims the overflow (centred) instead of stretching.
+func (p *Pool) Resize(ctx context.Context, path string, width, height int, crop bool) ([]byte, string, error) {
+	j := job{path: path, width: width, height: height, crop: crop, out: make(chan result, 1)} // buffered so workers never block on abandoned jobs
 	select {
 	case p.jobs <- j:
 	case <-ctx.Done():
@@ -56,12 +58,16 @@ func (p *Pool) Resize(ctx context.Context, path string, width, height int) ([]by
 	}
 }
 
-func resizeFile(path string, width, height int) ([]byte, string, error) {
+func resizeFile(path string, width, height int, crop bool) ([]byte, string, error) {
 	img, err := imaging.Open(path, imaging.AutoOrientation(true))
 	if err != nil {
 		return nil, "", err
 	}
-	img = imaging.Resize(img, width, height, imaging.Lanczos)
+	if crop && width > 0 && height > 0 {
+		img = imaging.Fill(img, width, height, imaging.Center, imaging.Lanczos)
+	} else {
+		img = imaging.Resize(img, width, height, imaging.Lanczos)
+	}
 
 	// imaging can't write WebP, so it becomes PNG; GIFs keep the first frame.
 	format, contentType := imaging.PNG, "image/png"

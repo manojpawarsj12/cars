@@ -60,6 +60,12 @@ func run(args []string, catsDir string) error {
 	switch args[0] {
 	case "manifest":
 		return writeManifest(catsDir, nil)
+	case "relabel":
+		labels, err := relabel()
+		if err != nil {
+			return err
+		}
+		return writeManifest(catsDir, labels)
 	case "add-breeds":
 		if len(args) < 2 {
 			return errUsage
@@ -109,7 +115,8 @@ func run(args []string, catsDir string) error {
 }
 
 var errUsage = fmt.Errorf("usage: go run ./cmd/cats manifest | check [dir] | add [dir] | add-breeds dir\n" +
-	"add-breeds copies dir/<breed>/* in as photos of that breed, e.g. dir/maine_coon_cat/001.png; images already in the dataset are skipped")
+	"add-breeds copies dir/<breed>/* in as photos of that breed (or coat), e.g. dir/maine_coon_cat/001.png; images already in the dataset are skipped\n" +
+	"relabel applies the breed mapping in internal/catalog to cats.json")
 
 func nextNum(catsDir string) (int, error) {
 	existing, err := os.ReadDir(catsDir)
@@ -210,7 +217,8 @@ func addBreeds(dir, catsDir string) error {
 		if err := copyFile(it.src, filepath.Join(catsDir, to)); err != nil {
 			return err
 		}
-		labels[to] = catalog.Cat{Category: "photos", Breed: it.breed}
+		breed, coat := catalog.Label(it.breed)
+		labels[to] = catalog.Cat{Category: "photos", Breed: breed, Coat: coat}
 		next++
 	}
 	fmt.Printf("added %d photos, skipped %d duplicates\n", len(labels), skipped)
@@ -246,4 +254,24 @@ func main() {
 		}
 		os.Exit(1)
 	}
+}
+
+// relabel runs every breed or coat in cats.json through catalog.Label again, after the mapping changes.
+func relabel() (map[string]catalog.Cat, error) {
+	data, err := os.ReadFile("cats.json")
+	if err != nil {
+		return nil, err
+	}
+	cats, err := catalog.Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	labels := map[string]catalog.Cat{}
+	for _, c := range cats {
+		if l := c.Breed + c.Coat; l != "" {
+			c.Breed, c.Coat = catalog.Label(l)
+			labels[c.File] = c
+		}
+	}
+	return labels, nil
 }

@@ -1,6 +1,6 @@
 # Cat Images & Memes API
 
-A free, open collection of 3,587 cat images and cat memes, with a small JSON and image API. No sign-up or API key needed. It's a single Go server, and you can run your own copy.
+A free, open collection of 135,240 cat images and cat memes, with 55 breeds and 9 coat colours, and a JSON and image API. No sign-up or API key needed. It's a single Go server, and you can run your own copy.
 
 - **Website:** [cats.undefinedvoid.art](https://cats.undefinedvoid.art/)
 - **API reference (Swagger UI):** [cats.undefinedvoid.art/docs](https://cats.undefinedvoid.art/docs), generated from the Go code with [Huma](https://huma.rocks); the spec is at [`/openapi.json`](https://cats.undefinedvoid.art/openapi.json)
@@ -30,26 +30,33 @@ docker build -t cats . && docker run --rm -p 8080:8080 --env-file .env cats
 
 | Request | What you get |
 |---|---|
-| `GET /api/cats/random` | A random cat as JSON |
-| `GET /api/cats/{id}` | One cat as JSON |
-| `GET /api/cats/random/{count}` | Up to 50 different random cats: `{"cats": [...]}` |
-| `GET /api/cats?page=1&limit=24` | A page of cats (`limit` up to 100) |
-| `GET /api/categories` | The categories and how many cats each has |
-| `GET /api/categories/{name}?page=1&limit=24` | A page of one category's cats |
-| `GET /api/categories/{name}/random` | A random cat from one category |
-| `GET /api/breeds` | The 68 breeds and coat types, each with a (silly) description and a photo count |
-| `GET /api/breeds/{breed}?page=1&limit=24` | A page of one breed's photos, e.g. `maine-coon` |
-| `GET /api/breeds/{breed}/random` | A random photo of one breed |
 | `GET /cats/random` | Redirects to a random image |
 | `GET /cats/{id}` | Redirects to that cat's image |
+| `GET /cats/{width}/{height}` | A placeholder: a random cat cropped to exactly that size |
+| `GET /api/cats/random` | A random cat as JSON |
+| `GET /api/cats/random/{count}` | Up to 50 different random cats: `{"cats": [...]}` |
+| `GET /api/cats/{id}` | One cat as JSON |
+| `GET /api/cats?page=1&limit=24` | A page of cats (`limit` up to 100) |
+| `GET /api/cats/daily` | The cat of the day, the same for everyone until midnight UTC |
+| `GET /api/categories` | The categories and how many cats each has; `/{name}` pages through one, `/{name}/random` picks one |
+| `GET /api/breeds` | The 55 breeds, each with a (silly) description and a photo count |
+| `GET /api/breeds/random` | A random breed, with its description and a sample photo |
+| `GET /api/breeds/{name}/info` | One breed's description, count and a sample photo |
+| `GET /api/breeds/{name}?page=1&limit=24` | A page of one breed's photos, e.g. `maine-coon` |
+| `GET /api/breeds/{name}/random` | A random photo of one breed; `/random/{count}` for up to 50 |
+| `GET /api/coats` | The 9 coat colours (calico, tuxedo…), which aren't breeds; the same requests as breeds |
+| `GET /api/quiz` | A breed quiz: a photo, four breeds to choose from, and the answer |
+| `GET /api/stats` | How many cats there are, by category, format, breed and coat |
 
-Add `?width=` and/or `?height=` (1 to 4000 pixels) to any image link to resize it. Each cat in JSON looks like:
+Every random and list request takes the filters `category` (`memes`, `photos`), `breed`, `coat` and `type` (`jpeg`, `png`, `gif`, `webp`), e.g. `/cats/random?breed=bengal` or `/api/cats?coat=tuxedo`.
+
+Add `?width=` and/or `?height=` (1 to 4000 pixels) to any image link to resize it; with both, `fit=cover` crops to that size instead of stretching. Each cat in JSON looks like:
 
 ```json
 { "id": 4000, "category": "photos", "breed": "maine-coon", "type": "image/png", "size": 80509, "url": "https://…/4000.png" }
 ```
 
-`category` is `memes`, `photos` or `submitted` (added by contributors). `breed` is there only for photos labelled with one.
+`category` is `memes`, `photos` or `submitted` (added by contributors). `breed` and `coat` are there only for photos labelled with one.
 
 Image links work anywhere an image does: `<img src="https://cats.undefinedvoid.art/cats/random">`. CORS is open, and a cat's id and image never change. The [Swagger docs](https://cats.undefinedvoid.art/docs) list every parameter, response and error, and you can try each endpoint from there. The website has examples in JavaScript, Python, Go, Rust and curl.
 
@@ -90,6 +97,8 @@ To add a breed dataset, put it in folders named after the breeds (`maine_coon_ca
 | 15412 to 135240 | [Cat Breeds Dataset](https://www.kaggle.com/datasets/ma7555/cat-breeds-dataset) by ma7555, on Kaggle: photos from Petfinder adoption listings, labelled by the people who listed the cats, so some labels are coat colours (calico, tuxedo) rather than breeds. Changes: files renumbered, 6,778 exact duplicates left out, a few folders renamed to match the breed names above, two files given their real extension | [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) / [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/) |
 
 Images keep their datasets' licences, so check them before reusing images. Thanks to the dataset authors for sharing them.
+
+The page's fonts, loaded from jsDelivr, are Old Standard TT, IM Fell English SC and IBM Plex Mono, all under the [SIL Open Font License](https://openfontlicense.org).
 
 ## License
 

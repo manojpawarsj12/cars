@@ -39,3 +39,14 @@ func TestSlug(t *testing.T) {
 		}
 	}
 }
+
+func TestLabel(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"maine-coon": {"maine-coon", ""}, "canadian-hairless": {"sphynx", ""}, "oriental-tabby": {"oriental-shorthair", ""},
+		"calico": {"", "calico"}, "tiger": {"", "tabby"}, "tabby": {"", "tabby"},
+	} {
+		if b, c := Label(in); b != want[0] || c != want[1] {
+			t.Errorf("Label(%q) = %q, %q; want %q, %q", in, b, c, want[0], want[1])
+		}
+	}
+}

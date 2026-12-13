@@ -41,6 +41,7 @@ type Cat struct {
 	Size     int64  `json:"size"`
 	Category string `json:"category"`
 	Breed    string `json:"breed,omitempty"`
+	Coat     string `json:"coat,omitempty"` // a coat colour or pattern, for photos labelled with one instead of a breed
 }
 
 var digits = regexp.MustCompile(`\d+`)
@@ -84,7 +85,7 @@ func Manifest(dir string, labels map[string]Cat) ([]Cat, error) {
 		if l.Category == "" {
 			l.Category = "submitted"
 		}
-		cats[i] = Cat{ID: i + 1, File: f.Name(), Type: typeOf(f.Name()), Size: info.Size(), Category: l.Category, Breed: l.Breed}
+		cats[i] = Cat{ID: i + 1, File: f.Name(), Type: typeOf(f.Name()), Size: info.Size(), Category: l.Category, Breed: l.Breed, Coat: l.Coat}
 	}
 	return cats, nil
 }
@@ -142,4 +143,29 @@ func Slug(name string) string {
 		return ""
 	}
 	return s
+}
+
+// One mapping for every dataset's labels. A label in sameAs is another name for a breed or coat;
+// a label in coats is a coat colour or pattern, not a breed; anything else is a breed of that name.
+var sameAs = map[string]string{
+	"canadian-hairless": "sphynx",             // the Sphynx's original name
+	"applehead-siamese": "siamese",            // the traditional Siamese type
+	"oriental-tabby":    "oriental-shorthair", // an Oriental Shorthair with a tabby coat
+	"tiger":             "tabby",              // shelters' word for a striped tabby
+}
+
+var coats = map[string]bool{
+	"calico": true, "dilute-calico": true, "tortoiseshell": true, "dilute-tortoiseshell": true,
+	"torbie": true, "tuxedo": true, "tabby": true, "silver": true, "chinchilla": true,
+}
+
+// Label sorts a dataset label (already a Slug) into a breed or a coat.
+func Label(slug string) (breed, coat string) {
+	if s, ok := sameAs[slug]; ok {
+		slug = s
+	}
+	if coats[slug] {
+		return "", slug
+	}
+	return slug, ""
 }

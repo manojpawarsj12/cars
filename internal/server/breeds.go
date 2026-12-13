@@ -1,8 +1,8 @@
 package server
 
-// breedInfo is a short, silly description of each breed, served by /api/breeds.
+// descriptions is a short, silly description of each breed and coat, served by /api/breeds and /api/coats.
 // Each joke is built on something true about the breed.
-var breedInfo = map[string]string{
+var descriptions = map[string]string{
 	"abyssinian":           "Looks like a tiny cougar, acts like a toddler who found the espresso. Has never once sat still for a photo.",
 	"american-bobtail":     "Half a tail, full confidence. Built like a wild bobcat, acts like a golden retriever. Travels well; would make a great road-trip co-pilot.",
 	"american-curl":        "Ears curl backwards like it's permanently hearing a scandal. Stays a kitten in its head forever. Nickname: Peter Pan.",
@@ -32,12 +32,10 @@ var breedInfo = map[string]string{
 	"tabby":                "Not a breed, it's a pattern, but try telling the M on its forehead that. Every tabby is legally a tiger.",
 	"turkish-angora":       "Silky, elegant ballerina with a goblin's sense of humour. Will rearrange your desk one pen at a time.",
 	"american-wirehair":    "Fur like a crinkly brillo pad, personality like a warm blanket. Rare, sturdy, and very confused by your hair dryer.",
-	"applehead-siamese":    "The old-school Siamese with a round apple head. Same loud opinions, but it says them with chubby cheeks.",
 	"balinese":             "A Siamese in a silky evening gown. Long fur, long sentences, and a tail like a feather boa.",
 	"burmese":              "A brick wrapped in silk: small but surprisingly heavy. Follows you everywhere and gives up its dignity for cuddles.",
 	"burmilla":             "A silver cat wearing permanent eyeliner. Sweet, playful, and accidentally looks glamorous in every photo.",
 	"calico":               "Not a breed, a paint job: white, black and orange. Nearly every calico is female, and every one of them is in charge.",
-	"canadian-hairless":    "The Sphynx's Canadian passport name. No fur, no shame, apologises to no one.",
 	"chartreux":            "A grey-blue French potato with a smile. Quiet, sturdy, and supposedly once lived with monks, so it judges silently.",
 	"chausie":              "Part jungle cat, all legs. Built for sprinting, jumping and stealing the chicken off the counter.",
 	"chinchilla":           "A Persian dusted in silver glitter. Fancier than you, and its fur costs more than your haircut.",
@@ -53,7 +51,6 @@ var breedInfo = map[string]string{
 	"nebelung":             "A long-haired Russian Blue whose name means 'creature of the mist'. Shy, gorgeous, and dramatically disappears from guests.",
 	"ocicat":               "Looks like a wild ocelot, has zero wild ancestry. All the spots, none of the danger, plays fetch.",
 	"oriental-longhair":    "An Oriental Shorthair that grew its hair out. Same giant ears, same nonstop commentary, now with flowing locks.",
-	"oriental-tabby":       "An Oriental with stripes: ears like satellite dishes, body like a supermodel, mouth that never stops.",
 	"pixiebob":             "Looks like a little bobcat, may have extra toes, acts like a dog. Will absolutely greet you at the door.",
 	"polydactyl":           "Extra toes, so its paws look like mittens. Hemingway's cats had them; this one mostly uses them to open doors.",
 	"ragamuffin":           "A Ragdoll's cousin with a bigger fluff budget. Goes floppy when held and sheds a second cat every week.",
@@ -63,7 +60,6 @@ var breedInfo = map[string]string{
 	"singapura":            "Possibly the world's smallest cat breed, with huge eyes. Tiny body, unlimited curiosity, will inspect your groceries.",
 	"snowshoe":             "A Siamese that stepped in white paint. Loud, social, and leaves invisible footprints everywhere.",
 	"somali":               "A long-haired Abyssinian with a fox tail. Same toddler-on-espresso energy, now with fluff.",
-	"tiger":                "Not an actual tiger, just a striped house cat that believes it is. Do not tell it the truth.",
 	"tonkinese":            "Half Siamese, half Burmese, fully needy. Will greet you, follow you, and file a complaint if the door is closed.",
 	"torbie":               "Tortoiseshell plus tabby stripes: two patterns on one cat. Twice the pattern, twice the attitude.",
 	"tortoiseshell":        "A black-and-orange patchwork of chaos. Famous for 'tortitude': loving, loud, and occasionally possessed.",

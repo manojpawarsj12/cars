@@ -3,29 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cat Images &amp; Memes API – free random cat images and JSON</title>
-<meta name="description" content="A free collection of cat images and cat memes. Browse them, or get a random cat image or JSON from a simple API. No sign-up or API key needed.">
+<title>Cat Images &amp; Memes API – free random cats, breeds and memes as JSON or images</title>
+<meta name="description" content="A free API of 135,240 cat images and memes: random cats, 55 breeds and 9 coats with descriptions, placeholder cats at any size, a breed quiz. No sign-up or API key needed.">
 <link rel="canonical" href="{{.SiteURL}}/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1f4a3a">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 <!-- Link previews -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cat Images &amp; Memes API">
-<meta property="og:title" content="Cat Images &amp; Memes API – free random cat images and JSON">
-<meta property="og:description" content="A free collection of cat images and cat memes. Browse them, or get a random cat from a simple API. No key needed.">
+<meta property="og:title" content="Cat Images &amp; Memes API – free random cats, breeds and memes">
+<meta property="og:description" content="135,240 cat images and memes from a simple API: random cats, breeds, placeholder cats at any size. No key needed.">
 <meta property="og:url" content="{{.SiteURL}}/">
 <meta property="og:image" content="{{.SiteURL}}/images/222.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="854">
 <meta property="og:image:alt" content="A calico cat looking at the camera">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Cat Images &amp; Memes API – free random cat images and JSON">
-<meta name="twitter:description" content="A free collection of cat images and cat memes. Browse them, or get a random cat from a simple API. No key needed.">
+<meta name="twitter:title" content="Cat Images &amp; Memes API – free random cats, breeds and memes">
+<meta name="twitter:description" content="135,240 cat images and memes from a simple API: random cats, breeds, placeholder cats at any size. No key needed.">
 <meta name="twitter:image" content="{{.SiteURL}}/images/222.jpg">
 <meta name="twitter:image:alt" content="A calico cat looking at the camera">
 
@@ -36,100 +35,254 @@
   "@type": "WebSite",
   "name": "Cat Images & Memes API",
   "url": "{{.SiteURL}}/",
-  "description": "A free collection of cat images and cat memes, browsable on the site and available through a free JSON and image API.",
+  "description": "A free collection of cat images and cat memes, with breeds and coats, browsable on the site and available through a free JSON and image API.",
   "inLanguage": "en",
   "sameAs": ["https://github.com/manojpawarsj12/cars"]
 }
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.orange.min.css" integrity="sha384-Lm2BRg+RVlMvrTWma56pxmcU1F+JLC10iu1gmc37k8aBIhcsVT4htOZ7eubKpUV7" crossorigin="anonymous">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/styles/github-dark.min.css" integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH" crossorigin="anonymous">
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource/old-standard-tt@5.3.1/files/old-standard-tt-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource/im-fell-english-sc@5.3.1/files/im-fell-english-sc-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header class="container">
-  <nav>
-    <ul><li><strong>Cat Images &amp; Memes API</strong></li></ul>
-    <ul>
-      <li><a href="/docs">API docs</a></li>
-      <li><a href="https://github.com/manojpawarsj12/cars" rel="noopener">GitHub</a></li>
-    </ul>
+<header class="spine">
+  <a class="imprint" href="/">Cat Images &amp; Memes API</a>
+  <nav aria-label="Sections">
+    <a href="#figures">Endpoints</a>
+    <a href="#breeds">Breeds</a>
+    <a href="#examination">Quiz</a>
+    <a href="#plates">All cats</a>
+    <a href="/docs">API docs</a>
+    <a href="https://github.com/manojpawarsj12/cars" rel="noopener">GitHub</a>
   </nav>
 </header>
 
-<main class="container">
-  <section class="hero">
-    <div>
-      <hgroup>
-        <h1>Cat images and memes, as an API</h1>
-        <p>A collection of cat images and cat memes. Browse them below, or pull them into your own code. Images can be used directly in an <code>&lt;img&gt;</code> tag. No key needed.</p>
-      </hgroup>
-      <div class="overflow-auto">
-        <table>
-          <tbody>
-            <tr><td><code>GET /cats/random</code></td><td>A random image (redirects to the image file)</td></tr>
-            <tr><td><code>GET /cats/{id}</code></td><td>The image itself, e.g. <a href="/cats/1">/cats/1</a></td></tr>
-            <tr><td><code>GET /api/cats/random</code></td><td>A random cat as JSON</td></tr>
-            <tr><td><code>GET /api/cats/random/{count}</code></td><td>Up to 50 different random cats, e.g. <a href="/api/cats/random/3">/api/cats/random/3</a></td></tr>
-            <tr><td><code>GET /api/cats/{id}</code></td><td>One cat as JSON</td></tr>
-            <tr><td><code>GET /api/cats?page=1&amp;limit=24</code></td><td>A page of cats (limit up to 100)</td></tr>
-            <tr><td><code>GET /api/categories</code></td><td>The categories (<code>memes</code>, <code>photos</code>) and their sizes</td></tr>
-            <tr><td><code>GET /api/categories/{name}/random</code></td><td>A random cat from one category, e.g. <a href="/api/categories/photos/random">photos</a>; <code>/api/categories/{name}</code> pages through it</td></tr>
-            <tr><td><code>GET /api/breeds</code></td><td>The breeds, with a (silly) description of each</td></tr>
-            <tr><td><code>GET /api/breeds/{breed}/random</code></td><td>A random photo of one breed, e.g. <a href="/api/breeds/maine-coon/random">maine-coon</a>; <code>/api/breeds/{breed}</code> pages through it</td></tr>
-            <tr><td><code>?width=300&amp;height=200</code></td><td>Resize any image link: width, height or both, 1 to 4000 pixels, e.g. <a href="/cats/1?width=300">/cats/1?width=300</a></td></tr>
-          </tbody>
-        </table>
+<main>
+  <section class="frontispiece" aria-labelledby="title">
+    <hgroup class="title">
+      <h1 id="title">A Natural History of the&nbsp;Cat</h1>
+      <p>Being an account of <span data-stat="total">135,240</span> specimens, memes and photographs, available to any program by plain HTTP. Free, open source, and requiring no key.</p>
+    </hgroup>
+
+    <div class="volume" data-impeccable-ignore="cramped-padding">
+      <div class="leaf leaf-left" data-impeccable-ignore="cramped-padding">
+        <h2>Request a specimen</h2>
+        <form id="builder" novalidate>
+          <fieldset class="choice" id="returns">
+            <legend>Returns</legend>
+            <label><input type="radio" name="returns" value="image" checked> Image</label>
+            <label><input type="radio" name="returns" value="json"> JSON</label>
+          </fieldset>
+          <fieldset class="choice">
+            <legend>Category</legend>
+            <label><input type="radio" name="category" value="" checked> Any</label>
+            <label><input type="radio" name="category" value="memes"> Memes</label>
+            <label><input type="radio" name="category" value="photos"> Photos</label>
+          </fieldset>
+          <label class="field">Breed
+            <select name="breed" data-labels="breeds"><option value="">Any breed</option></select>
+          </label>
+          <label class="field">Coat
+            <select name="coat" data-labels="coats"><option value="">Any coat</option></select>
+          </label>
+          <label class="field">Format
+            <select name="type">
+              <option value="">Any format</option>
+              <option value="jpeg">JPEG</option>
+              <option value="png">PNG</option>
+              <option value="gif">GIF</option>
+              <option value="webp">WebP</option>
+            </select>
+          </label>
+          <fieldset class="size" id="size">
+            <legend>Size <span class="hint">pixels, 1 to 4000; blank keeps the original</span></legend>
+            <label class="field">Width <input name="width" type="number" min="1" max="4000" inputmode="numeric" placeholder="any"></label>
+            <label class="field">Height <input name="height" type="number" min="1" max="4000" inputmode="numeric" placeholder="any"></label>
+            <fieldset class="choice">
+              <legend>Fit</legend>
+              <label><input type="radio" name="fit" value="cover" checked> Crop</label>
+              <label><input type="radio" name="fit" value="stretch"> Stretch</label>
+            </fieldset>
+            <div class="presets" role="group" aria-label="Size presets">
+              <button type="button" data-w="250" data-h="400">Carte de visite</button>
+              <button type="button" data-w="425" data-h="650">Cabinet card</button>
+              <button type="button" data-w="512" data-h="512">Square</button>
+              <button type="button" data-w="1200" data-h="400">Banner</button>
+              <button type="button" data-w="" data-h="">Original</button>
+            </div>
+            <p class="error" id="size-error" role="alert" hidden></p>
+          </fieldset>
+        </form>
+
+        <div class="request">
+          <p class="request-label">The request</p>
+          <p class="request-url"><span class="verb">GET</span> <a id="req-url" href="/cats/random">/cats/random</a></p>
+          <div class="request-actions">
+            <button type="button" class="draw" id="draw">Draw another specimen</button>
+            <button type="button" class="quiet" id="copy-url">Copy URL</button>
+          </div>
+        </div>
+        <details class="response" id="response-box">
+          <summary>The response</summary>
+          <pre id="response"></pre>
+        </details>
+      </div>
+
+      <div class="leaf leaf-right" data-impeccable-ignore="cramped-padding">
+        <figure class="plate plate-major" id="plate" aria-live="polite" aria-busy="true">
+          <div class="plate-box" id="plate-box"></div>
+          <figcaption>
+            <p class="plate-line"><span class="plate-no">Plate I.</span> <span id="plate-name">A specimen</span></p>
+            <p class="plate-meta" id="plate-meta">Drawing a specimen…</p>
+            <p class="plate-desc" id="plate-desc"></p>
+          </figcaption>
+        </figure>
+        <div class="margin" id="margin-box" hidden>
+          <p class="margin-label">Lately drawn</p>
+          <ol id="margin"></ol>
+        </div>
       </div>
     </div>
-    <article id="random-card">
-      <div id="random-slot"></div>
-      <footer>
-        <a id="random-link" href="#"></a>
-        <button id="random-btn">Another cat</button>
-      </footer>
-    </article>
   </section>
 
-  <section>
-    <h2>Try it in your language</h2>
-    <div id="tabs" role="tablist"></div>
-    <div class="code-box">
-      <div class="code-actions">
-        <button id="copy-btn" class="secondary outline">Copy</button>
-        <button id="run-btn" class="secondary outline">Run</button>
-      </div>
-      <pre><code id="code"></code></pre>
+  <section id="figures" aria-labelledby="figures-title">
+    <h2 id="figures-title">Table of Figures</h2>
+    <p class="lede">Every figure is a plain GET. Images can go straight into an <code>&lt;img&gt;</code> tag; everything else answers in JSON. The filters <code>category</code>, <code>breed</code>, <code>coat</code> and <code>type</code> work on every random and list request.</p>
+    <div class="table-wrap">
+      <table class="tof">
+        <colgroup><col class="c-fig"><col class="c-req"><col class="c-ret"></colgroup>
+        <thead><tr><th scope="col">Fig.</th><th scope="col">Request</th><th scope="col">Returns</th></tr></thead>
+        <tbody>
+          <tr class="group"><th colspan="3" scope="rowgroup">Images</th></tr>
+          <tr><td>I.</td><td><a href="/cats/random"><code>/cats/random</code></a></td><td>A random image. Takes filters and a size.</td></tr>
+          <tr><td>II.</td><td><a href="/cats/42"><code>/cats/{id}</code></a></td><td>One image by number, e.g. <a href="/cats/42?width=300"><code>/cats/42?width=300</code></a>.</td></tr>
+          <tr><td>III.</td><td><a href="/cats/300/200"><code>/cats/{width}/{height}</code></a></td><td>A placeholder: a random cat cropped to exactly that size. Takes filters.</td></tr>
+          <tr class="group"><th colspan="3" scope="rowgroup">Cats as JSON</th></tr>
+          <tr><td>IV.</td><td><a href="/api/cats/random"><code>/api/cats/random</code></a></td><td>A random cat: id, category, breed, coat, type, size, url.</td></tr>
+          <tr><td>V.</td><td><a href="/api/cats/random/3"><code>/api/cats/random/{count}</code></a></td><td>Up to 50 different random cats.</td></tr>
+          <tr><td>VI.</td><td><a href="/api/cats/42"><code>/api/cats/{id}</code></a></td><td>One cat by number.</td></tr>
+          <tr><td>VII.</td><td><a href="/api/cats?page=1&amp;limit=24"><code>/api/cats?page=1&amp;limit=24</code></a></td><td>A page of cats in number order, up to 100 a page.</td></tr>
+          <tr><td>VIII.</td><td><a href="/api/cats/daily"><code>/api/cats/daily</code></a></td><td>The cat of the day, the same for everyone until midnight UTC.</td></tr>
+          <tr><td>IX.</td><td><a href="/api/categories"><code>/api/categories</code></a></td><td>Memes and photos, with counts. Then <code>/{name}</code> to page through one, <code>/{name}/random</code> for one cat.</td></tr>
+          <tr class="group"><th colspan="3" scope="rowgroup">Breeds and coats</th></tr>
+          <tr><td>X.</td><td><a href="/api/breeds"><code>/api/breeds</code></a></td><td>Every breed with a description of dubious scholarship and a count. <code>/api/breeds/random</code> picks one for you.</td></tr>
+          <tr><td>XI.</td><td><a href="/api/breeds/bengal/info"><code>/api/breeds/{name}/info</code></a></td><td>One breed: description, count and a sample photo.</td></tr>
+          <tr><td>XII.</td><td><a href="/api/breeds/bengal/random/3"><code>/api/breeds/{name}/random/{count}</code></a></td><td>Random photos of one breed; drop <code>/{count}</code> for one. <code>/api/breeds/{name}</code> pages through them all.</td></tr>
+          <tr><td>XIII.</td><td><a href="/api/coats"><code>/api/coats</code></a></td><td>Coat colours such as calico and tuxedo, which are not breeds. The same requests as breeds.</td></tr>
+          <tr class="group"><th colspan="3" scope="rowgroup">Amusements</th></tr>
+          <tr><td>XIV.</td><td><a href="/api/quiz"><code>/api/quiz</code></a></td><td>A photo, four breeds to choose from, and the answer.</td></tr>
+          <tr><td>XV.</td><td><a href="/api/stats"><code>/api/stats</code></a></td><td>How many cats there are, by category, format, breed and coat.</td></tr>
+        </tbody>
+      </table>
     </div>
-    <div id="output" hidden>
-      <pre id="output-json"></pre>
-      <div id="output-img-slot"></div>
+
+    <h3>Parameters</h3>
+    <div class="table-wrap">
+      <table class="tof params">
+        <colgroup><col class="c-req"><col class="c-ret"></colgroup>
+        <tbody>
+          <tr><td><code>category</code></td><td><code>memes</code> or <code>photos</code></td></tr>
+          <tr><td><code>breed</code>, <code>coat</code></td><td>A name from <code>/api/breeds</code> or <code>/api/coats</code>, e.g. <code>maine-coon</code>, <code>tuxedo</code></td></tr>
+          <tr><td><code>type</code></td><td><code>jpeg</code>, <code>png</code>, <code>gif</code> or <code>webp</code></td></tr>
+          <tr><td><code>width</code>, <code>height</code></td><td>1 to 4000 pixels, on any image. One keeps the shape; both set the exact size.</td></tr>
+          <tr><td><code>fit</code></td><td><code>cover</code> crops to the size, <code>stretch</code> squashes. Needs both a width and a height.</td></tr>
+          <tr><td><code>page</code>, <code>limit</code></td><td>On lists: page from 1, limit up to 100</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>
 
-  <section>
-    <h2>All cats</h2>
-    <div class="filters">
-      <div id="filter" role="group" aria-label="Show category">
-        <button data-source="/api/cats" aria-pressed="true">All</button>
-        <button data-source="/api/categories/memes" aria-pressed="false" class="outline">Memes</button>
-        <button data-source="/api/categories/photos" aria-pressed="false" class="outline">Photos</button>
+  <section id="methods" aria-labelledby="methods-title">
+    <h2 id="methods-title">Methods of Collection</h2>
+    <p class="lede">The same request in seven languages. Run sends it from this page.</p>
+    <div class="specimen-code">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Language"></div>
+      <div class="code-box">
+        <pre><code id="code"></code></pre>
+        <div class="code-actions">
+          <button type="button" class="quiet-dark" id="copy-btn">Copy</button>
+          <button type="button" class="quiet-dark" id="run-btn">Run</button>
+        </div>
       </div>
-      <select id="breed" aria-label="Show one breed" hidden>
-        <option value="">Any breed</option>
-      </select>
+      <div class="output" id="output" hidden>
+        <pre id="output-json"></pre>
+        <div id="output-img-slot"></div>
+      </div>
     </div>
-    <p id="breed-info" hidden></p>
-    <div id="grid"></div>
+  </section>
+
+  <section id="breeds" aria-labelledby="breeds-title">
+    <h2 id="breeds-title">Of the Breeds</h2>
+    <p class="lede"><span data-stat="breeds">55</span> breeds, each with a description that is accurate in spirit only. Draw one above, or see every photo of it below.</p>
+    <dl class="entries" id="breed-list"></dl>
+    <h3>Of the Coats, which are not Breeds</h3>
+    <p class="lede">Some photos were labelled by their colour, not their breed. They live under <code>coat</code>.</p>
+    <dl class="entries" id="coat-list"></dl>
+  </section>
+
+  <section id="examination" aria-labelledby="exam-title">
+    <h2 id="exam-title">An Examination</h2>
+    <p class="lede">Name the breed from its photo. The quiz is <a href="/api/quiz"><code>/api/quiz</code></a>; the cat of the day is <a href="/api/cats/daily"><code>/api/cats/daily</code></a>.</p>
+    <div class="exam">
+      <figure class="plate" id="quiz">
+        <div class="plate-box" id="quiz-box"></div>
+        <figcaption>
+          <p class="plate-line"><span class="plate-no">Plate II.</span> Which breed is this?</p>
+          <div class="answers" id="answers" role="group" aria-label="Choose a breed"></div>
+          <p class="verdict" id="verdict" aria-live="polite"></p>
+          <p class="exam-foot"><span id="score">No answers yet.</span> <button type="button" class="quiet" id="quiz-next">Next photo</button></p>
+        </figcaption>
+      </figure>
+      <figure class="plate" id="daily">
+        <div class="plate-box" id="daily-box"></div>
+        <figcaption>
+          <p class="plate-line"><span class="plate-no">Plate III.</span> <span id="daily-name">The cat of the day</span></p>
+          <p class="plate-meta" id="daily-meta">The same for everyone until midnight UTC.</p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="plates" aria-labelledby="plates-title">
+    <h2 id="plates-title">The Plates</h2>
+    <form class="plate-filters" id="filters">
+      <fieldset class="choice choice-dark">
+        <legend>Category</legend>
+        <label><input type="radio" name="category" value="" checked> All</label>
+        <label><input type="radio" name="category" value="memes"> Memes</label>
+        <label><input type="radio" name="category" value="photos"> Photos</label>
+      </fieldset>
+      <label class="field">Breed
+        <select name="breed" data-labels="breeds"><option value="">Any breed</option></select>
+      </label>
+      <label class="field">Coat
+        <select name="coat" data-labels="coats"><option value="">Any coat</option></select>
+      </label>
+      <label class="field">Format
+        <select name="type">
+          <option value="">Any format</option>
+          <option value="jpeg">JPEG</option>
+          <option value="png">PNG</option>
+          <option value="gif">GIF</option>
+          <option value="webp">WebP</option>
+        </select>
+      </label>
+    </form>
+    <p class="count" id="count" aria-live="polite"></p>
+    <p class="gallery-note" id="gallery-note" hidden></p>
+    <div class="grid" id="grid"></div>
     <div id="sentinel"></div>
-    <p id="status">Loading…</p>
+    <p class="status" id="status">Loading…</p>
   </section>
 </main>
 
-<footer class="container">
-  <p>Free and open source under the MIT license.
-    <a href="https://github.com/manojpawarsj12/cars#add-your-own-cat-memes" rel="noopener">Add your own cat memes</a> with a pull request.
-    <a href="https://github.com/manojpawarsj12/cars" rel="noopener">Source code on GitHub</a>.</p>
+<footer class="colophon" aria-labelledby="colophon-title">
+  <h2 id="colophon-title">Colophon</h2>
+  <p>This volume holds <span data-stat="total">135,240</span> specimens: <span data-stat="memes">2,337</span> memes and <span data-stat="photos">132,903</span> photographs, of <span data-stat="breeds">55</span> breeds and <span data-stat="coats">9</span> coats.</p>
+  <p>The photographs come from <a href="https://github.com/AtharvaTaras/Cat-Breeds-Dataset" rel="noopener">Cat Breeds Dataset</a> and <a href="https://github.com/AtharvaTaras/Cat-Images-Dataset" rel="noopener">Cat Images Dataset</a> by Atharva Taras (CC BY 4.0), <a href="https://www.kaggle.com/datasets/doctrinek/catbreedsrefined-7k" rel="noopener">CatBreedsRefined-7k</a> by DoctrineK (CC BY-SA 4.0), and the <a href="https://www.kaggle.com/datasets/ma7555/cat-breeds-dataset" rel="noopener">Cat Breeds Dataset</a> by ma7555 from Petfinder listings (ODbL). The memes come from <a href="https://www.kaggle.com/datasets/vekosek/cats-from-memes" rel="noopener">Cats from Memes</a> by vekosek3000 (Apache 2.0) and <a href="https://huggingface.co/datasets/pielet/cat-memes" rel="noopener">Cat Memes</a> by pielet (MIT). Images keep their datasets' licences.</p>
+  <p>The code is free under the MIT license. <a href="https://github.com/manojpawarsj12/cars#add-your-own-cat-memes" rel="noopener">Add your own cat memes</a> with a pull request, or read the <a href="https://github.com/manojpawarsj12/cars" rel="noopener">source on GitHub</a>.</p>
+  <p class="set-in">Set in Old Standard TT, IM Fell English and IBM Plex Mono.</p>
 </footer>
 
 <dialog id="viewer" aria-label="Cat viewer">
@@ -138,11 +291,11 @@
     <figcaption id="viewer-caption"></figcaption>
   </figure>
   <div class="viewer-actions">
-    <button id="prev-btn" class="secondary" aria-label="Previous cat" title="Previous (←)">←</button>
-    <button id="copy-link-btn" class="secondary">Copy link</button>
-    <a id="download-link" role="button" class="secondary" download>Download</a>
-    <button id="close-btn" class="secondary">Close</button>
-    <button id="next-btn" class="secondary" aria-label="Next cat" title="Next (→)">→</button>
+    <button type="button" id="prev-btn" title="Previous (left arrow)">Previous</button>
+    <button type="button" id="copy-link-btn">Copy link</button>
+    <a id="download-link" download>Download</a>
+    <button type="button" id="close-btn">Close</button>
+    <button type="button" id="next-btn" title="Next (right arrow)">Next</button>
   </div>
 </dialog>
 </body>
