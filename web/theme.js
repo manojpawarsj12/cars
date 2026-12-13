@@ -3,5 +3,6 @@ let saved = null;
 try {
   saved = localStorage.getItem("theme");
 } catch {} // storage blocked: follow the system
-document.documentElement.dataset.theme =
-  saved === "light" || saved === "dark" ? saved : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+const chosen = saved === "light" || saved === "dark";
+document.documentElement.dataset.theme = chosen ? saved : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+if (chosen) document.documentElement.dataset.saved = ""; // app.js: the visitor picked one, so ignore system changes

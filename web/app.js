@@ -80,6 +80,7 @@ function showTheme() {
 }
 themeBtn.onclick = () => {
   root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+  root.dataset.saved = "";
   try {
     localStorage.setItem("theme", root.dataset.theme);
   } catch {} // not remembered, still switched
@@ -87,11 +88,9 @@ themeBtn.onclick = () => {
 };
 // Follow the system until the visitor picks one.
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
-  let saved = null;
-  try {
-    saved = localStorage.getItem("theme");
-  } catch {}
-  if (!saved) (root.dataset.theme = e.matches ? "light" : "dark"), showTheme();
+  if ("saved" in root.dataset) return;
+  root.dataset.theme = e.matches ? "light" : "dark";
+  showTheme();
 });
 showTheme();
 

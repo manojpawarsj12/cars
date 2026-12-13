@@ -599,6 +599,12 @@ main > section > .lede:first-of-type { margin-inline: auto; text-align: center; 
 .viewer-actions button:hover, .viewer-actions a:hover { color: var(--active); }
 .viewer-actions :focus-visible { outline-color: var(--active); }
 
+/* ---------- 404 and 500 ---------- */
+.error-page { max-width: 40rem; margin: 0 auto; padding: 18vh 1.5rem 3rem; text-align: center; }
+.error-page h1 { font: 600 4rem/1 var(--mono); color: var(--accent-text); }
+.error-page hgroup p { margin: 0.5rem 0 1.5rem; font-size: 1.25rem; color: var(--text-soft); }
+a.draw { display: inline-block; color: #fff; text-decoration: none; }
+
 /* ---------- Narrow screens ---------- */
 @media (max-width: 900px) {
   .volume { grid-template-columns: 1fr; }
