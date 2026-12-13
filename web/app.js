@@ -69,6 +69,32 @@ const filterQuery = (f) => {
   return q;
 };
 
+// ---- Dark or light: theme.js picked one before paint; the toggle switches and remembers it
+const root = document.documentElement;
+const themeBtn = $("theme-toggle");
+function showTheme() {
+  const other = root.dataset.theme === "light" ? "dark" : "light";
+  themeBtn.textContent = `${title(other)} mode`;
+  themeBtn.setAttribute("aria-label", `Switch to ${other} mode`);
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue("--bg").trim();
+}
+themeBtn.onclick = () => {
+  root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+  try {
+    localStorage.setItem("theme", root.dataset.theme);
+  } catch {} // not remembered, still switched
+  showTheme();
+};
+// Follow the system until the visitor picks one.
+matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+  let saved = null;
+  try {
+    saved = localStorage.getItem("theme");
+  } catch {}
+  if (!saved) (root.dataset.theme = e.matches ? "light" : "dark"), showTheme();
+});
+showTheme();
+
 // ---- The request builder and Plate I
 const form = $("builder");
 const plate = $("plate");

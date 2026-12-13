@@ -7,8 +7,8 @@
 <meta name="description" content="A free API of 135,240 cat images and memes: random cats, 55 breeds and 9 coats with descriptions, placeholder cats at any size, a breed quiz. No sign-up or API key needed.">
 <link rel="canonical" href="{{.SiteURL}}/">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#1f4a3a">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0d1117">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
@@ -40,8 +40,9 @@
   "sameAs": ["https://github.com/manojpawarsj12/cars"]
 }
 </script>
-<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource/old-standard-tt@5.3.1/files/old-standard-tt-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource/im-fell-english-sc@5.3.1/files/im-fell-english-sc-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/ibm-plex-sans@5.3.1/files/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5.3.1/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/app.js"></script>
 </head>
@@ -55,6 +56,7 @@
     <a href="#plates">All cats</a>
     <a href="/docs">API docs</a>
     <a href="https://github.com/manojpawarsj12/cars" rel="noopener">GitHub</a>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light mode">Light mode</button>
   </nav>
 </header>
 
@@ -282,7 +284,7 @@
   <p>This volume holds <span data-stat="total">135,240</span> specimens: <span data-stat="memes">2,337</span> memes and <span data-stat="photos">132,903</span> photographs, of <span data-stat="breeds">55</span> breeds and <span data-stat="coats">9</span> coats.</p>
   <p>The photographs come from <a href="https://github.com/AtharvaTaras/Cat-Breeds-Dataset" rel="noopener">Cat Breeds Dataset</a> and <a href="https://github.com/AtharvaTaras/Cat-Images-Dataset" rel="noopener">Cat Images Dataset</a> by Atharva Taras (CC BY 4.0), <a href="https://www.kaggle.com/datasets/doctrinek/catbreedsrefined-7k" rel="noopener">CatBreedsRefined-7k</a> by DoctrineK (CC BY-SA 4.0), and the <a href="https://www.kaggle.com/datasets/ma7555/cat-breeds-dataset" rel="noopener">Cat Breeds Dataset</a> by ma7555 from Petfinder listings (ODbL). The memes come from <a href="https://www.kaggle.com/datasets/vekosek/cats-from-memes" rel="noopener">Cats from Memes</a> by vekosek3000 (Apache 2.0) and <a href="https://huggingface.co/datasets/pielet/cat-memes" rel="noopener">Cat Memes</a> by pielet (MIT). Images keep their datasets' licences.</p>
   <p>The code is free under the MIT license. <a href="https://github.com/manojpawarsj12/cars#add-your-own-cat-memes" rel="noopener">Add your own cat memes</a> with a pull request, or read the <a href="https://github.com/manojpawarsj12/cars" rel="noopener">source on GitHub</a>.</p>
-  <p class="set-in">Set in Old Standard TT, IM Fell English and IBM Plex Mono.</p>
+  <p class="set-in">Set in IBM Plex Sans and JetBrains Mono.</p>
 </footer>
 
 <dialog id="viewer" aria-label="Cat viewer">

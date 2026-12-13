@@ -98,7 +98,7 @@ To add a breed dataset, put it in folders named after the breeds (`maine_coon_ca
 
 Images keep their datasets' licences, so check them before reusing images. Thanks to the dataset authors for sharing them.
 
-The page's fonts, loaded from jsDelivr, are Old Standard TT, IM Fell English SC and IBM Plex Mono, all under the [SIL Open Font License](https://openfontlicense.org).
+The page's fonts, loaded from jsDelivr, are IBM Plex Sans and JetBrains Mono, both under the [SIL Open Font License](https://openfontlicense.org). The page has a dark and a light theme; it follows the system until you pick one.
 
 ## License
 

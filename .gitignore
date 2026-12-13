@@ -10,4 +10,7 @@
 # Downloaded datasets
 *.zip
 .wrangler/
-.impeccable/hook.cache.json
+# Impeccable design tool files, local only
+.impeccable/
+PRODUCT.md
+DESIGN.md
