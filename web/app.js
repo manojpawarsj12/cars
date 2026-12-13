@@ -20,13 +20,21 @@ const fallBack = (img) => {
   img.src = local(img.src);
   return true;
 };
+// Waits on load/error, not decode(): Safari rejects decode() for images that did load.
+const loaded = (img) => img.complete
+  ? (img.naturalWidth ? Promise.resolve() : Promise.reject(new Error("image failed")))
+  : new Promise((ok, fail) => {
+    img.onload = ok;
+    img.onerror = () => fail(new Error("image failed"));
+  });
 const decodeOrFallBack = async (img) => {
   try {
-    await img.decode();
+    await loaded(img);
   } catch (err) {
     if (!fallBack(img)) throw err;
-    await img.decode();
+    await loaded(img);
   }
+  await img.decode().catch(() => {}); // only to avoid a half-painted swap
 };
 // Resolves once painted and at least 1s after start, so buttons can't be spammed.
 const shown = (start) => Promise.all([
