@@ -18,7 +18,7 @@ go run ./cmd/server
 
 Open http://localhost:8080. The page, the API and the Swagger docs (http://localhost:8080/docs) all run from this one server.
 
-The image files aren't in git, so by default `.env` points image links at the live site. To serve your own, put the files in `assets/` (named as in [`cats.json`](cats.json), e.g. `42.jpg`) and set `IMAGE_BASE_URL=` to empty. You also need local images for resizing (`?width=` / `?height=`).
+The image files aren't in git. By default the server serves them itself from `assets/` (named as in [`cats.json`](cats.json), e.g. `42.jpg`). Without your own copy, uncomment `IMAGE_BASE_URL` in `.env` to point image links at the live site or your CDN. You also need local images for resizing (`?width=` / `?height=`).
 
 Or with Docker:
 
